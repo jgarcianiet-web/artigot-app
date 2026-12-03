@@ -23,6 +23,7 @@ import {
   regenerateAccessCode,
   removeUnavailability,
   toggleNewcomer,
+  toggleDataComplete,
   toggleWorkerActive,
   testWorkerPush,
 } from "@/app/actions";
@@ -44,7 +45,6 @@ import { languagesText } from "@/lib/languages";
 
 const DEVICE_LABEL: Record<string, string> = { web: "Navegador / web app", fcm: "App Android", apns: "App iPhone" };
 
-const Missing = () => <span className="text-amber-700">Falta</span>;
 
 export default async function WorkerDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ email?: string }> }) {
   const emailResult = (await searchParams).email;
@@ -72,6 +72,8 @@ export default async function WorkerDetail({ params, searchParams }: { params: P
   const prl = await prlStatus(worker.id);
   // Documentos que RRHH le ha enviado a firmar
   const sent = await db.contract.findMany({ where: { workerId: worker.id, kind: "DOCUMENTO" }, select: { id: true, title: true, signedAt: true, createdAt: true }, orderBy: { createdAt: "desc" } });
+  // Con «datos completos» lo que no está en la app no es una falta (RRHH ya lo tiene)
+  const Missing = () => (worker.dataCompleteAt ? <span className="text-stone-400">—</span> : <span className="text-amber-700">Falta</span>);
   const missing = worker.active ? ((await incompleteWorkers([worker.id]))[0]?.missing ?? []) : [];
 
   const instructions = accessText(worker);
@@ -271,7 +273,19 @@ export default async function WorkerDetail({ params, searchParams }: { params: P
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card space-y-3">
-          <h2>Datos laborales</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2>Datos laborales</h2>
+            <form action={toggleDataComplete.bind(null, worker.id)}>
+              <SubmitButton className={`btn btn-sm ${worker.dataCompleteAt ? "" : "btn-success"}`}>
+                {worker.dataCompleteAt ? "Volver a pedirle los datos" : "✓ Marcar datos completos"}
+              </SubmitButton>
+            </form>
+          </div>
+          {worker.dataCompleteAt && (
+            <p className="rounded bg-emerald-50 p-2 text-sm text-emerald-800">
+              ✓ Datos completos desde el {formatDate(worker.dataCompleteAt.toISOString().slice(0, 10))}: ya los tenemos, no se le piden en la app ni cuenta como datos incompletos.
+            </p>
+          )}
           {missing.length > 0 && (
             <p className="rounded bg-amber-50 p-2 text-sm text-amber-900">
               Falta: {missing.join(", ")}.{" "}

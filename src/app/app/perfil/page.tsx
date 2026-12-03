@@ -69,7 +69,7 @@ export default async function MyProfile() {
       <PhotoForm action={uploadMyPhoto} photoId={worker.photoFileId} status={worker.photoStatus} note={worker.photoNote} />
 
       {privacy ? (
-        <MyDataForm action={saveMyData} data={worker} docs={await identityDocStatus(me.id)} />
+        <MyDataForm action={saveMyData} data={worker} docs={await identityDocStatus(me.id)} complete={!!worker.dataCompleteAt} />
       ) : (
         <section className="card space-y-2 border-stone-300 bg-stone-100">
           <h2>🔒 Completa tus datos</h2>

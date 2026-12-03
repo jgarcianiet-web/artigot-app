@@ -258,6 +258,16 @@ export async function toggleNewcomer(id: string) {
   revalidatePath("/admin", "layout");
 }
 
+/** RRHH ya tiene sus datos (DNI, IBAN, Seguridad Social…): no se le piden ni cuenta como incompleto. Se puede deshacer. */
+export async function toggleDataComplete(id: string) {
+  const by = await requireAdmin();
+  const { dataCompleteAt } = await db.worker.findUniqueOrThrow({ where: { id }, select: { dataCompleteAt: true } });
+  const w = await db.worker.update({ where: { id }, data: { dataCompleteAt: dataCompleteAt ? null : new Date() } });
+  await auditAdmin(by, "Trabajador", w.dataCompleteAt ? "Datos completos" : "Quitado «datos completos»", `${w.name}: ${w.dataCompleteAt ? "marcado con los datos completos (no se le piden)" : "se le vuelven a pedir los datos que falten"}`, { entityId: id });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/app", "layout");
+}
+
 /** Nuevo código de acceso: cierra la sesión en todos sus dispositivos. */
 /** Envía por email el código de acceso del trabajador. */
 export async function emailAccessCode(id: string, _prev: string | null): Promise<string | null> {

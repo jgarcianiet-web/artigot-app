@@ -41,6 +41,8 @@ model Worker {
   sex               String?
   nationality       String?
   // Idiomas: nivel de inglés (ENGLISH_LEVELS) y otros idiomas en texto libre («Francés intermedio, alemán básico»)
+  // RRHH ya tiene sus datos (DNI, IBAN, Seguridad Social…): no se le piden ni cuentan como incompletos
+  dataCompleteAt    DateTime?
   englishLevel      String?
   otherLanguages    String?
   education         String?

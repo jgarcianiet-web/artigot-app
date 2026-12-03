@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { addDays, formatDate, today, workerRoles } from "./domain";
+import { addDays, EXTRA_WHERE, formatDate, isFixed, today, workerRoles } from "./domain";
 import { notify } from "./push";
 import type { DayAnswer, Slot } from "./slots";
 
@@ -23,7 +23,9 @@ export function datesBetween(from: string, to: string, weekdays: number[]) {
 }
 
 /** Sondeos abiertos que le afectan a un trabajador (por puesto) con alguna fecha futura, y sus respuestas. */
-export async function openPollsFor(worker: { id: string; role: string; roles: string[] }) {
+export async function openPollsFor(worker: { id: string; role: string; roles: string[]; contractCode?: string | null }) {
+  // Los fijos (contrato indefinido) trabajan a tiempo completo: no se les pregunta la disponibilidad
+  if (isFixed(worker)) return [];
   const t = today();
   const polls = await db.availabilityPoll.findMany({
     where: { closedAt: null },
@@ -70,9 +72,9 @@ export async function availableOn(date: string) {
   return new Map(rows.map((r) => [r.workerId, (r.slot ?? "DIA") as Slot]));
 }
 
-/** Personal activo al que va dirigido un sondeo (por puesto; sin puestos = todos). */
+/** Personal activo al que va dirigido un sondeo (por puesto; sin puestos = todos). Los fijos no: están a tiempo completo. */
 export async function pollTargets(roles: string[]) {
-  const workers = await db.worker.findMany({ where: { active: true }, select: { id: true, role: true, roles: true } });
+  const workers = await db.worker.findMany({ where: { active: true, ...EXTRA_WHERE }, select: { id: true, role: true, roles: true } });
   return workers.filter((w) => !roles.length || workerRoles(w).some((r) => roles.includes(r)));
 }
 

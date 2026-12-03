@@ -27,14 +27,18 @@ type Data = { dni: string | null; nss: string | null; iban: string | null; birth
 
 type DocStatus = Record<string, { fileId: string | null; verified: boolean }>;
 
-export function MyDataForm({ action, data, docs }: { action: Action; data: Data; docs: DocStatus }) {
+export function MyDataForm({ action, data, docs, complete = false }: { action: Action; data: Data; docs: DocStatus; complete?: boolean }) {
   const [r, run] = useActionState(action, null);
   return (
     <ActionForm action={run} prepare={(f) => shrinkFormImages(f, IDENTITY_FILE_KEYS)} className="card space-y-3">
       <h2>Mis datos</h2>
-      <p className="text-xs text-stone-500">Los necesita RRHH para darte de alta y pagarte. El DNI, la Seguridad Social y el IBAN son obligatorios y van con su documento. Solo los ve RRHH.</p>
+      {complete ? (
+        <p className="rounded bg-emerald-50 p-2 text-xs text-emerald-800">✓ RRHH ya tiene tus datos: no tienes que completar nada. Si algo cambia, puedes actualizarlo aquí.</p>
+      ) : (
+        <p className="text-xs text-stone-500">Los necesita RRHH para darte de alta y pagarte. El DNI, la Seguridad Social y el IBAN son obligatorios y van con su documento. Solo los ve RRHH.</p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <IdentityFields values={{ dni: data.dni, nss: data.nss, iban: data.iban }} docs={docs} required inputClass="input mt-1 text-base" />
+        <IdentityFields values={{ dni: data.dni, nss: data.nss, iban: data.iban }} docs={docs} required={!complete} inputClass="input mt-1 text-base" />
         {!data.phone && (
           <label className="text-sm sm:col-span-2">
             Teléfono móvil <span className="text-red-600">(nos falta)</span>
@@ -51,8 +55,8 @@ export function MyDataForm({ action, data, docs }: { action: Action; data: Data;
           </select>
         </label>
         <label className="text-sm">Nacionalidad<input name="nationality" className="input mt-1 text-base" defaultValue={data.nationality ?? ""} placeholder="España" /></label>
-        <LanguageFields english={data.englishLevel} other={data.otherLanguages} required inputClass="input mt-1 text-base" />
-        <label className="text-sm">Email<input name="email" type="email" className="input mt-1 text-base" defaultValue={data.email ?? ""} required /></label>
+        <LanguageFields english={data.englishLevel} other={data.otherLanguages} required={!complete} inputClass="input mt-1 text-base" />
+        <label className="text-sm">Email<input name="email" type="email" className="input mt-1 text-base" defaultValue={data.email ?? ""} required={!complete} /></label>
         <label className="text-sm sm:col-span-2">Dirección<input name="address" className="input mt-1 text-base" defaultValue={data.address ?? ""} /></label>
       </div>
       <Message r={r} />
