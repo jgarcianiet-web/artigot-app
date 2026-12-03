@@ -9,7 +9,7 @@ import { clockWindow, hhmm, radiusOf } from "@/lib/clockRules";
 import { db } from "@/lib/db";
 import { pendingReviews } from "@/lib/reviews";
 import { requestTitle } from "@/lib/docRequests";
-import { addDays, callTime, clocksIn, isLeadRole, formatDate, num, ROLE_LABEL, today, workedHours, type Role } from "@/lib/domain";
+import { addDays, callTime, clocksIn, isFixed, isLeadRole, formatDate, num, ROLE_LABEL, today, workedHours, type Role } from "@/lib/domain";
 import { Checklist } from "@/components/StaffForms";
 import { AvailabilityCalendar } from "@/components/AvailabilityCalendar";
 import { checklistFor, getUniform, lines } from "@/lib/staff";
@@ -260,6 +260,8 @@ export default async function WorkerHome() {
         })}
       </section>
 
+      {/* Los fijos (contrato indefinido) están a tiempo completo: no se les pregunta la disponibilidad */}
+      {!isFixed(worker) && (
       <section className="space-y-3">
         <h2>Mi disponibilidad</h2>
         <p className="text-sm text-stone-500">
@@ -274,6 +276,7 @@ export default async function WorkerHome() {
           save={setAvailability}
         />
       </section>
+      )}
 
       {history.length > 0 && (
         <section className="space-y-2">

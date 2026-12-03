@@ -7,6 +7,7 @@ import { getPrivacy } from "./privacy";
  * Qué le falta a cada persona para tener la ficha completa:
  * protección de datos firmada (versión vigente), foto de perfil, teléfono, DNI, nº de la Seguridad Social e IBAN,
  * cada uno con su documento, email y nivel de inglés.
+ * Si RRHH lo ha marcado como «datos completos» (ya los tiene, p. ej. un fijo), no le falta nada.
  */
 
 const LABEL: Record<string, string> = { dni: "DNI", nss: "nº de la Seguridad Social", iban: "IBAN" };
@@ -20,7 +21,7 @@ export async function incompleteWorkers(workerIds?: string[]): Promise<Incomplet
   const workers = await db.worker.findMany({
     where: { active: true, ...(workerIds && { id: { in: workerIds } }) },
     select: {
-      id: true, name: true, phone: true, email: true, dni: true, nss: true, iban: true, englishLevel: true, photoStatus: true, photoFileId: true,
+      id: true, name: true, phone: true, email: true, dni: true, nss: true, iban: true, englishLevel: true, dataCompleteAt: true, photoStatus: true, photoFileId: true,
       _count: { select: { devices: true } },
       documents: { where: { type: { in: IDENTITY_DOCS.map((d) => d.type) } }, select: { type: true } },
       contracts: { where: { kind: "RGPD", version, signedAt: { not: null } }, select: { id: true }, take: 1 },
@@ -30,6 +31,8 @@ export async function incompleteWorkers(workerIds?: string[]): Promise<Incomplet
   });
   const out: Incomplete[] = [];
   for (const w of workers) {
+    // RRHH ya tiene todos sus datos: no se le pide nada
+    if (w.dataCompleteAt) continue;
     const missing: string[] = [];
     if (!w.contracts.length) missing.push("firma de protección de datos");
     // La foto pendiente de revisar no cuenta como falta: ya la ha subido
