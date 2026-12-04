@@ -34,8 +34,7 @@ type Worker = {
 };
 
 /** Tipo de contrato: extra (300) o fijo con nómina mensual (100 / 200), con o sin fichaje. */
-function ContractFields({ worker }: { worker?: Worker }) {
-  const [code, setCode] = useState(worker?.contractCode ?? "300");
+function ContractFields({ worker, code, setCode }: { worker?: Worker; code: string; setCode: (c: string) => void }) {
   const fixed = code !== "300";
   return (
     <div className="space-y-3">
@@ -61,7 +60,7 @@ function ContractFields({ worker }: { worker?: Worker }) {
         </div>
       )}
       <p className="text-xs text-stone-500">
-        {fixed ? "Fijo: no entra en pagos por quincena, remesa, Excel de extras ni altas y bajas por actividad." : "Extra: cobra por horas y se le da de alta y de baja según los días que trabaja."}
+        {fixed ? "Fijo: no entra en pagos por quincena, remesa, Excel de extras ni altas y bajas por actividad. Sus datos ya los tenemos: teléfono, email, DNI, Seguridad Social, IBAN y documentos no son obligatorios y queda con «datos completos»." : "Extra: cobra por horas y se le da de alta y de baja según los días que trabaja."}
       </p>
     </div>
   );
@@ -71,6 +70,9 @@ type DocStatus = Record<string, { fileId: string | null; verified: boolean }>;
 
 export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocStatus }) {
   const [error, action] = useActionState(saveWorker, null);
+  // Contrato: con un fijo (100/200) RRHH ya tiene sus datos y no se exigen teléfono, email ni documentos
+  const [code, setCode] = useState(worker?.contractCode ?? "300");
+  const fixed = code !== "300";
   return (
     <ActionForm action={action} prepare={(f) => shrinkFormImages(f, IDENTITY_FILE_KEYS)} className="card max-w-2xl space-y-4">
       {worker && <input type="hidden" name="id" value={worker.id} />}
@@ -81,11 +83,11 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
         </div>
         <div>
           <label className="label">Teléfono (WhatsApp)</label>
-          <input name="phone" type="tel" className="input" defaultValue={worker?.phone ?? ""} placeholder="600 123 456" required />
+          <input name="phone" type="tel" className="input" defaultValue={worker?.phone ?? ""} placeholder="600 123 456" required={!fixed} />
         </div>
         <div>
           <label className="label">Email</label>
-          <input name="email" type="email" className="input" defaultValue={worker?.email ?? ""} required />
+          <input name="email" type="email" className="input" defaultValue={worker?.email ?? ""} required={!fixed} />
         </div>
         <div>
           <label className="label">Puesto principal</label>
@@ -125,7 +127,7 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
         <fieldset className="grid gap-4 rounded-lg border border-stone-200 p-4 sm:col-span-2 sm:grid-cols-2">
           <legend className="px-1 text-sm font-semibold">Datos laborales (también los puede completar el trabajador en su app)</legend>
           <p className="text-xs text-stone-500 sm:col-span-2">El DNI, la Seguridad Social y el IBAN siempre van con su documento adjunto.</p>
-          <IdentityFields values={{ dni: worker?.dni ?? null, nss: worker?.nss ?? null, iban: worker?.iban ?? null }} docs={docs} required={false} inputClass="input mt-1" />
+          <IdentityFields values={{ dni: worker?.dni ?? null, nss: worker?.nss ?? null, iban: worker?.iban ?? null }} docs={docs} required={false} docsOptional={fixed} inputClass="input mt-1" />
           <div>
             <label className="label">Fecha de nacimiento</label>
             <input name="birthDate" type="date" className="input" defaultValue={worker?.birthDate ?? ""} />
@@ -137,7 +139,7 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
         </fieldset>
         <fieldset className="rounded-lg border border-stone-200 bg-stone-50 p-4 sm:col-span-2">
           <legend className="px-1 text-sm font-semibold">Solo RRHH (el trabajador no lo ve)</legend>
-          <div className="mb-3"><ContractFields worker={worker} /></div>
+          <div className="mb-3"><ContractFields worker={worker} code={code} setCode={setCode} /></div>
           <label className="label" htmlFor="a3Code">Código de trabajador en A3</label>
           <input id="a3Code" name="a3Code" className="input" defaultValue={worker?.a3Code ?? ""} />
           <label className="label mt-3" htmlFor="a3Center">Centro en A3 (decide el convenio)</label>

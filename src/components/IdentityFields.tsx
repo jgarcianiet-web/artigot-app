@@ -18,11 +18,14 @@ export function IdentityFields({
   values,
   docs,
   required,
+  docsOptional = false,
   inputClass = "input mt-1",
 }: {
   values: { dni: string | null; nss: string | null; iban: string | null };
   docs: Status;
   required: boolean;
+  /** El documento adjunto no es obligatorio (p. ej. un fijo: RRHH ya lo tiene) */
+  docsOptional?: boolean;
   inputClass?: string;
 }) {
   return (
@@ -42,6 +45,8 @@ export function IdentityFields({
                   · ✓ ya adjuntado{d.verified ? " y revisado" : ""}
                   {d.fileId && <> (<FileLink href={`/api/files/${d.fileId}`} title={f.label} className="underline">ver</FileLink>)</>}. Adjunta otro solo si cambia el dato.
                 </span>
+              ) : docsOptional ? (
+                <span className="ml-1 text-stone-500">· opcional</span>
               ) : (
                 <span className="ml-1 font-medium text-red-700">· obligatorio</span>
               )}
