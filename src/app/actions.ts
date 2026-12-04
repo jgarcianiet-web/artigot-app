@@ -196,10 +196,12 @@ export async function saveWorker(_prev: string | null, form: FormData) {
   const id = form.get("id") ? String(form.get("id")) : null;
   const key = parsed.data.phone ? phoneKey(parsed.data.phone) : null;
   if (key !== null && key.length < 9) return "El teléfono debe tener al menos 9 cifras";
-  // Teléfono y email son obligatorios: con el teléfono entra en la app y por email le llegan los avisos de respaldo y las nóminas
-  if (!key) return "El teléfono es obligatorio";
-  if (!parsed.data.email) return "El email es obligatorio";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.data.email)) return "El email no es válido";
+  // Fijo (contrato 100/200): RRHH ya tiene sus datos, nada de esto es obligatorio (entra con su DNI)
+  const fixed = parsed.data.contractCode !== "300";
+  // Extras: teléfono y email obligatorios (con el teléfono entra en la app y por email le llegan los avisos de respaldo y las nóminas)
+  if (!fixed && !key) return "El teléfono es obligatorio";
+  if (!fixed && !parsed.data.email) return "El email es obligatorio";
+  if (parsed.data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.data.email)) return "El email no es válido";
   if (parsed.data.dni) parsed.data.dni = parsed.data.dni.toUpperCase().replace(/[\s-]/g, "");
   if (parsed.data.iban) parsed.data.iban = parsed.data.iban.toUpperCase().replace(/\s/g, "");
   if (parsed.data.nss) parsed.data.nss = parsed.data.nss.replace(/\D/g, "");
@@ -212,7 +214,6 @@ export async function saveWorker(_prev: string | null, form: FormData) {
   // Puestos que puede desempeñar: los marcados más el principal
   const roles = [...new Set([parsed.data.role, ...form.getAll("roles").map(String).filter(isRole)])];
   const customRates = rateMap(form, "own_", OWN_RATE_ROLES);
-  const fixed = parsed.data.contractCode !== "300";
   const data = {
     ...parsed.data,
     roles, phoneKey: key, customRates: customRates ?? Prisma.DbNull,
@@ -221,8 +222,10 @@ export async function saveWorker(_prev: string | null, form: FormData) {
     monthlySalary: fixed ? parsed.data.monthlySalary : null,
   };
   const before = id ? await db.worker.findUnique({ where: { id } }) : null;
-  const docError = await checkIdentityDocs(id, before, parsed.data, form);
+  // A un fijo no se le exige el documento de cada dato y queda con «datos completos» (no se le piden en la app)
+  const docError = fixed ? null : await checkIdentityDocs(id, before, parsed.data, form);
   if (docError) return docError;
+  if (fixed && !before?.dataCompleteAt) Object.assign(data, { dataCompleteAt: new Date() });
   const worker = id
     ? await db.worker.update({ where: { id }, data })
     : await db.worker.create({ data: { ...data, accessCode: newAccessCode() } });
