@@ -189,6 +189,8 @@ model EventGroup {
   eventId     String
   name        String
   callTime    String?
+  // Hora de salida del grupo (si no, la de fin del evento): cuenta para el fichaje y las horas previstas
+  endTime     String?
   // Camareros que necesita el grupo (orientativo, para repartir)
   need        Int          @default(0)
   position    Int          @default(0)

@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { db } from "./db";
-import { addDays, callTime, clocksIn, costHours, hoursBetween, isFixed, payable, rateFor, ROLE_LABEL, type Role } from "./domain";
+import { addDays, callTime, clocksIn, costHours, hoursBetween, isFixed, leaveTime, payable, rateFor, ROLE_LABEL, type Role } from "./domain";
 import { movementsBetween } from "./autoAltas";
 import { monthRange } from "./payroll";
 
@@ -40,7 +40,7 @@ export async function weekSchedule(monday: string) {
       include: {
         assignments: {
           where: { status: { in: ["CONVOCADO", "CONFIRMADO"] } },
-          include: { worker: { select: { id: true, name: true, customRates: true, contractCode: true, noClock: true } }, group: { select: { name: true, callTime: true } } },
+          include: { worker: { select: { id: true, name: true, customRates: true, contractCode: true, noClock: true } }, group: { select: { name: true, callTime: true, endTime: true } } },
         },
       },
       orderBy: [{ date: "asc" }, { startTime: "asc" }],
@@ -96,11 +96,12 @@ export async function weekSchedule(monday: string) {
         const staff = e.assignments
           .map((a): ScheduleStaff => {
             const call = callTime(e, a.role, a.group);
+            const leave = leaveTime(e, a.role, a.group);
             const clocked = !!a.checkIn;
-            const hours = costHours(a, a.worker, e) ?? hoursBetween(call, e.endTime);
+            const hours = costHours(a, a.worker, e) ?? hoursBetween(call, leave);
             return {
               assignmentId: a.id, workerId: a.workerId, name: a.worker.name, role: a.role, status: a.status, fixed: isFixed(a.worker),
-              time: clocked ? `${a.checkIn}/${a.checkOut ?? "…"}` : `${call}/${e.endTime ?? "CIERRE"}`,
+              time: clocked ? `${a.checkIn}/${a.checkOut ?? "…"}` : `${call}/${leave ?? "CIERRE"}`,
               clocked,
               amount: payable(hours, rateFor(rates, a.role, e.type, a.worker.customRates)).amount,
               ss: a.status === "CONFIRMADO" ? ssOf(a.workerId, e.date) : undefined,
@@ -127,7 +128,7 @@ export async function weekSchedule(monday: string) {
     where: { active: true, contractCode: { in: ["100", "200"] } },
     select: {
       id: true, name: true, monthlySalary: true, noClock: true, contractCode: true, customRates: true,
-      assignments: { where: { status: "CONFIRMADO", event: { date: { gte: start, lte: sunday } } }, include: { event: true, group: { select: { callTime: true } } } },
+      assignments: { where: { status: "CONFIRMADO", event: { date: { gte: start, lte: sunday } } }, include: { event: true, group: { select: { callTime: true, endTime: true } } } },
     },
     orderBy: { name: "asc" },
   });
@@ -135,7 +136,7 @@ export async function weekSchedule(monday: string) {
     Math.round(
       w.assignments
         .filter((a) => a.event.date >= since)
-        .reduce((s, a) => s + payable(costHours(a, w, a.event) ?? hoursBetween(callTime(a.event, a.role, a.group), a.event.endTime), rateFor(rates, a.role, a.event.type, w.customRates)).amount, 0) * 100,
+        .reduce((s, a) => s + payable(costHours(a, w, a.event) ?? hoursBetween(callTime(a.event, a.role, a.group), leaveTime(a.event, a.role, a.group)), rateFor(rates, a.role, a.event.type, w.customRates)).amount, 0) * 100,
     ) / 100;
   const fixedRows = fixed.map((w) => {
     const month = value(w, from);

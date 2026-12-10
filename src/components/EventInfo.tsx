@@ -1,4 +1,4 @@
-import { callTime, EVENT_TYPE_LABEL, formatDate, isLeadRole, ROLE_LABEL, type Role } from "@/lib/domain";
+import { callTime, leaveTime, EVENT_TYPE_LABEL, formatDate, isLeadRole, ROLE_LABEL, type Role } from "@/lib/domain";
 import { groupLead, type GroupWithLead } from "@/lib/groups";
 
 type Props = {
@@ -34,7 +34,7 @@ export function EventInfo({ event, role, group, general }: Props) {
       <div className="text-sm first-letter:uppercase">{formatDate(event.date, { long: true })}</div>
       <div className="text-sm">
         Citación: <strong>{callTime(event, role, group)}</strong>
-        {event.endTime && <span className="text-stone-500"> · fin aprox. {event.endTime}</span>}
+        {leaveTime(event, role, group) && <span className="text-stone-500"> · {group?.endTime && role !== "MOZO" ? "salida" : "fin aprox."} {leaveTime(event, role, group)}</span>}
       </div>
       {group && (
         <div className="my-1 rounded-lg bg-brand-50 px-2 py-1 text-sm">

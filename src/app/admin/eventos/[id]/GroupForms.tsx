@@ -4,7 +4,7 @@ import { useActionState, useTransition } from "react";
 import { ActionForm, SubmitButton } from "@/components/client";
 import { createGroups, moveToGroup, setGroupLead, updateGroup } from "./groupActions";
 
-export function CreateGroups({ eventId, defaultTime, first }: { eventId: string; defaultTime: string; first: boolean }) {
+export function CreateGroups({ eventId, defaultTime, eventEnd, first }: { eventId: string; defaultTime: string; eventEnd: string | null; first: boolean }) {
   const [msg, action] = useActionState(createGroups.bind(null, eventId), null);
   return (
     <ActionForm action={action} className="flex flex-wrap items-end gap-2">
@@ -18,13 +18,18 @@ export function CreateGroups({ eventId, defaultTime, first }: { eventId: string;
         <span className="label">Hora de entrada</span>
         <input name="callTime" type="time" defaultValue={defaultTime} className="input w-32" />
       </label>
+      <label className="text-sm">
+        <span className="label">Hora de salida</span>
+        <input name="endTime" type="time" defaultValue="" className="input w-32" title={`Vacío: la de fin del evento${eventEnd ? ` (${eventEnd})` : ""}`} />
+      </label>
       <SubmitButton className="btn">+ Crear grupos</SubmitButton>
+      <p className="w-full text-xs text-stone-500">Deja la salida vacía si el grupo sale a la hora de fin del evento{eventEnd ? ` (${eventEnd})` : ""}.</p>
       {msg && <p className="w-full text-sm text-red-700">{msg}</p>}
     </ActionForm>
   );
 }
 
-export function EditGroup({ group, eventStart }: { group: { id: string; name: string; callTime: string | null; need: number }; eventStart: string }) {
+export function EditGroup({ group, eventStart, eventEnd }: { group: { id: string; name: string; callTime: string | null; endTime: string | null; need: number }; eventStart: string; eventEnd: string | null }) {
   const [msg, action] = useActionState(updateGroup.bind(null, group.id), null);
   return (
     <ActionForm action={action} className="flex flex-wrap items-end gap-2">
@@ -35,6 +40,10 @@ export function EditGroup({ group, eventStart }: { group: { id: string; name: st
       <label className="text-sm">
         <span className="label">Entrada</span>
         <input name="callTime" type="time" defaultValue={group.callTime ?? eventStart} className="input w-28" />
+      </label>
+      <label className="text-sm">
+        <span className="label">Salida</span>
+        <input name="endTime" type="time" defaultValue={group.endTime ?? ""} className="input w-28" title={`Vacío: la de fin del evento${eventEnd ? ` (${eventEnd})` : ""}`} />
       </label>
       <label className="text-sm">
         <span className="label">Camareros</span>

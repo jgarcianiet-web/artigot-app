@@ -18,34 +18,40 @@ export async function createGroups(eventId: string, _prev: string | null, form: 
   const by = await requireAdmin();
   const n = Number(form.get("count"));
   const callTime = String(form.get("callTime") ?? "").trim();
+  const endTime = String(form.get("endTime") ?? "").trim();
   if (!Number.isInteger(n) || n < 1 || n > 30) return "Indica cuántos grupos (de 1 a 30).";
   if (callTime && !TIME.test(callTime)) return "La hora de entrada no es válida.";
+  if (endTime && !TIME.test(endTime)) return "La hora de salida no es válida.";
+  if (endTime && endTime === callTime) return "La salida no puede ser a la misma hora que la entrada.";
   const ev = await db.event.findUniqueOrThrow({ where: { id: eventId }, include: { groups: true } });
   const start = ev.groups.length;
   const each = Math.ceil(ev.needCamareros / n);
   await db.eventGroup.createMany({
-    data: Array.from({ length: n }, (_, i) => ({ eventId, name: `Grupo ${start + i + 1}`, callTime: callTime || null, need: each, position: start + i })),
+    data: Array.from({ length: n }, (_, i) => ({ eventId, name: `Grupo ${start + i + 1}`, callTime: callTime || null, endTime: endTime || null, need: each, position: start + i })),
   });
   await auditAdmin(by, "Evento", "Grupos", `${ev.name}: ${n} grupos nuevos`, { entityId: eventId });
   done(eventId);
   return null;
 }
 
-/** Cambia nombre, hora de entrada o camareros que necesita un grupo; si cambia la hora, se avisa al grupo. */
+/** Cambia nombre, hora de entrada o de salida o camareros que necesita un grupo; si cambia alguna hora, se avisa al grupo. */
 export async function updateGroup(groupId: string, _prev: string | null, form: FormData) {
   const by = await requireAdmin();
   const name = String(form.get("name") ?? "").trim().slice(0, 40);
   const callTime = String(form.get("callTime") ?? "").trim();
+  const endTime = String(form.get("endTime") ?? "").trim();
   const need = Number(form.get("need") || 0);
   if (!name) return "Ponle un nombre al grupo.";
   if (callTime && !TIME.test(callTime)) return "La hora de entrada no es válida.";
+  if (endTime && !TIME.test(endTime)) return "La hora de salida no es válida.";
+  if (endTime && endTime === callTime) return "La salida no puede ser a la misma hora que la entrada.";
   if (!Number.isInteger(need) || need < 0 || need > 500) return "Número de camareros no válido.";
   const before = await db.eventGroup.findUniqueOrThrow({ where: { id: groupId }, include: { event: { select: { name: true } } } });
-  const g = await db.eventGroup.update({ where: { id: groupId }, data: { name, callTime: callTime || null, need } });
-  if (before.callTime !== g.callTime || before.name !== g.name) {
+  const g = await db.eventGroup.update({ where: { id: groupId }, data: { name, callTime: callTime || null, endTime: endTime || null, need } });
+  if (before.callTime !== g.callTime || before.endTime !== g.endTime || before.name !== g.name) {
     const members = await db.assignment.findMany({ where: { groupId, status: "CONFIRMADO" }, select: { id: true } });
     notifyGroupChange(members.map((m) => m.id));
-    await auditAdmin(by, "Evento", "Grupos", `${before.event.name}: ${before.name} → ${g.name}, entrada ${before.callTime ?? "la del evento"} → ${g.callTime ?? "la del evento"}`, { entityId: g.eventId });
+    await auditAdmin(by, "Evento", "Grupos", `${before.event.name}: ${before.name} → ${g.name}, entrada ${before.callTime ?? "la del evento"} → ${g.callTime ?? "la del evento"}, salida ${before.endTime ?? "la del evento"} → ${g.endTime ?? "la del evento"}`, { entityId: g.eventId });
   }
   done(g.eventId);
   return "Guardado.";

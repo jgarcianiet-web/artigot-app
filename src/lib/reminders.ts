@@ -127,7 +127,7 @@ export async function runReminders(now = new Date()) {
   const todays = await db.assignment.findMany({
     // Quien no ficha (fijo sin fichaje) no cuenta
     where: { status: "CONFIRMADO", checkIn: null, event: { date: { in: [today, addDays(today, -1)] } }, NOT: { worker: { noClock: true, contractCode: { in: ["100", "200"] } } } },
-    include: { event: true, group: { select: { callTime: true } }, worker: { select: { name: true, phone: true } } },
+    include: { event: true, group: { select: { callTime: true, endTime: true } }, worker: { select: { name: true, phone: true } } },
   });
   for (const a of todays) {
     const call = madridTime(a.event.date, callTime(a.event, a.role, a.group));

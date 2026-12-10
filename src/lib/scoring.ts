@@ -94,7 +94,7 @@ export async function computeScores(workerIds: string[], refDate: string) {
         withdrew: true,
         withdrawLate: true,
         checkIn: true,
-        group: { select: { callTime: true } },
+        group: { select: { callTime: true, endTime: true } },
         event: { select: { date: true, startTime: true, unloadTime: true } },
       },
     }),

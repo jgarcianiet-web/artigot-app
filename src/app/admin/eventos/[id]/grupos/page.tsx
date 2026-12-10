@@ -16,9 +16,9 @@ export default async function GroupSheet({ params }: { params: Promise<{ id: str
   });
   if (!event) notFound();
   const sections = [
-    ...event.groups.map((g) => ({ key: g.id, name: g.name, time: g.callTime ?? event.startTime, people: event.assignments.filter((a) => a.groupId === g.id) })),
-    { key: "sin", name: "Maître general y sin grupo", time: event.startTime, people: event.assignments.filter((a) => !a.groupId && a.role !== "MOZO") },
-    { key: "mozos", name: "Mozos", time: event.unloadTime ?? event.startTime, people: event.assignments.filter((a) => a.role === "MOZO") },
+    ...event.groups.map((g) => ({ key: g.id, name: g.name, time: g.callTime ?? event.startTime, end: g.endTime ?? event.endTime, people: event.assignments.filter((a) => a.groupId === g.id) })),
+    { key: "sin", name: "Maître general y sin grupo", time: event.startTime, end: event.endTime, people: event.assignments.filter((a) => !a.groupId && a.role !== "MOZO") },
+    { key: "mozos", name: "Mozos", time: event.unloadTime ?? event.startTime, end: event.endTime, people: event.assignments.filter((a) => a.role === "MOZO") },
   ].filter((s) => s.people.length);
   const sort = (a: { role: string; worker: { name: string } }, b: { role: string; worker: { name: string } }) =>
     (isLeadRole(a.role) ? 0 : 1) - (isLeadRole(b.role) ? 0 : 1) || a.worker.name.localeCompare(b.worker.name, "es");
@@ -35,7 +35,7 @@ export default async function GroupSheet({ params }: { params: Promise<{ id: str
             {event.name} · <span className="first-letter:uppercase">{formatDate(event.date, { long: true })}</span> · {event.venue}
           </div>
           <h2 className="text-xl">
-            {s.name} · entrada {s.time} <span className="text-base font-normal text-stone-500">({s.people.length} personas)</span>
+            {s.name} · entrada {s.time}{s.end ? ` · salida ${s.end}` : ""} <span className="text-base font-normal text-stone-500">({s.people.length} personas)</span>
           </h2>
           <table className="table">
             <thead>

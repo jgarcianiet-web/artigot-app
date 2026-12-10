@@ -5,7 +5,7 @@ import { isLeadRole, ROLE_LABEL, type Role } from "@/lib/domain";
 import { deleteGroup, distributeGroups } from "./groupActions";
 import { CreateGroups, EditGroup, LeadSelect, MoveSelect } from "./GroupForms";
 
-type Group = { id: string; name: string; callTime: string | null; need: number };
+type Group = { id: string; name: string; callTime: string | null; endTime: string | null; need: number };
 type Member = { id: string; workerId: string; role: string; status: string; groupId: string | null; worker: { name: string } };
 
 const byLead = (a: Member, b: Member) =>
@@ -15,7 +15,7 @@ const byLead = (a: Member, b: Member) =>
  * Grupos de un evento grande: cada uno con su maître o camarero responsable y su hora de entrada.
  * Los mozos van aparte con la hora de descarga.
  */
-export function Groups({ event, groups, members }: { event: { id: string; startTime: string; needCamareros: number }; groups: Group[]; members: Member[] }) {
+export function Groups({ event, groups, members }: { event: { id: string; startTime: string; endTime: string | null; needCamareros: number }; groups: Group[]; members: Member[] }) {
   const people = members.filter((m) => m.role !== "MOZO" && (m.status === "CONFIRMADO" || m.status === "CONVOCADO")).sort(byLead);
   const crewAll = people.filter((m) => !isLeadRole(m.role));
   const leads = people.filter((m) => isLeadRole(m.role));
@@ -67,7 +67,7 @@ export function Groups({ event, groups, members }: { event: { id: string; startT
             </div>
           )}
         </div>
-        <CreateGroups eventId={event.id} defaultTime={event.startTime} first={groups.length === 0} />
+        <CreateGroups eventId={event.id} defaultTime={event.startTime} eventEnd={event.endTime} first={groups.length === 0} />
         {groups.length > 0 && (
           <div className="rounded-lg bg-stone-50 p-3 text-sm">
             <span className="font-medium">Maître general del evento: </span>
@@ -90,13 +90,13 @@ export function Groups({ event, groups, members }: { event: { id: string; startT
               <section key={g.id} className="card space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold">
-                    {g.name} <span className="font-normal text-stone-500">· entrada {g.callTime ?? event.startTime}</span>
+                    {g.name} <span className="font-normal text-stone-500">· entrada {g.callTime ?? event.startTime}{(g.endTime ?? event.endTime) ? ` · salida ${g.endTime ?? event.endTime}` : ""}</span>
                   </h3>
                   <span className={`text-sm ${g.need && crew < g.need ? "text-amber-700" : "text-emerald-700"}`}>
                     {crew}{g.need ? ` / ${g.need}` : ""} camareros
                   </span>
                 </div>
-                <EditGroup group={g} eventStart={event.startTime} />
+                <EditGroup group={g} eventStart={event.startTime} eventEnd={event.endTime} />
                 <LeadSelect key={lead?.id ?? "none"} groupId={g.id} current={lead?.id ?? null} leads={leadOpts} />
                 {!lead && <p className="text-xs text-amber-700">{general.length ? "Sin maître propio: lo lleva el general." : "⚠ Sin maître ni responsable."}</p>}
                 {list.length === 0 ? (

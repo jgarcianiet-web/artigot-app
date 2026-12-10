@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { getA3 } from "./a3";
 import { a3Name, getA3Alta, positionCode } from "./a3alta";
 import { db } from "./db";
-import { addDays, callTime, EXTRA_WHERE, splitAtMidnight, type Role } from "./domain";
+import { addDays, callTime, EXTRA_WHERE, leaveTime, splitAtMidnight, type Role } from "./domain";
 import { deductions, getPaySettings, netOf } from "./pay";
 import { monthRange, payrollLines } from "./payroll";
 
@@ -65,7 +65,7 @@ export async function monthLlamamientos(from: string, to: string) {
     const byDay = new Map<string, number>();
     const add = (d: string, h: number) => h > 0 && byDay.set(d, (byDay.get(d) ?? 0) + h);
     for (const l of mine) {
-      const [start, end] = l.a.checkIn && l.a.checkOut ? [l.a.checkIn, l.a.checkOut] : l.a.hoursOverride != null ? [null, null] : [callTime(l.a.event, l.a.role, l.a.group), l.a.event.endTime];
+      const [start, end] = l.a.checkIn && l.a.checkOut ? [l.a.checkIn, l.a.checkOut] : l.a.hoursOverride != null ? [null, null] : [callTime(l.a.event, l.a.role, l.a.group), leaveTime(l.a.event, l.a.role, l.a.group)];
       const { day, next } = splitAtMidnight(l.billedHours ?? 0, start, end);
       const tomorrow = addDays(l.a.event.date, 1);
       // Si el periodo de alta no llega al día siguiente, todo cuenta en el día del servicio

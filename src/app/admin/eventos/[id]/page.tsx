@@ -381,7 +381,7 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
                       {fresh.has(a.workerId) && <NewBadge title={newcomerText(fresh.get(a.workerId)!)} />}
                       <MinorBadge id={a.workerId} />
                       {a.group && (
-                        <Link href={`/admin/eventos/${event.id}?tab=grupos`} className="ml-1 rounded bg-stone-100 px-1.5 text-[11px] text-stone-700" title={`Entrada ${a.group.callTime ?? event.startTime}`}>
+                        <Link href={`/admin/eventos/${event.id}?tab=grupos`} className="ml-1 rounded bg-stone-100 px-1.5 text-[11px] text-stone-700" title={`Entrada ${a.group.callTime ?? event.startTime}${a.group.endTime ? ` · salida ${a.group.endTime}` : ""}`}>
                           {a.group.name}
                         </Link>
                       )}
@@ -591,7 +591,7 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
           </div>
           <p className="text-xs text-stone-500">
             El personal ficha desde la app con su ubicación (a menos de {radiusOf(event)} m). Horario normal de {hhmm(clockWindow(event, "CAMARERO").opensAt)} a{" "}
-            {hhmm(clockWindow(event, "CAMARERO").closesAt)} (los mozos desde {hhmm(clockWindow(event, "MOZO").opensAt)}); fuera de ese horario puede fichar, pero tiene que
+            {hhmm(clockWindow(event, "CAMARERO").closesAt)} (los mozos desde {hhmm(clockWindow(event, "MOZO").opensAt)}{event.groups.length > 0 && "; en los grupos, según su hora de entrada y de salida"}); fuera de ese horario puede fichar, pero tiene que
             escribir el motivo (⏰) y RRHH recibe un aviso. 📍 = distancia
             al evento al fichar. ✎ = hora corregida por RRHH. «Sin cobertura» = fichado sin señal con la hora del momento y enviado después. Las horas manuales tienen prioridad.
           </p>
@@ -620,7 +620,7 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
                       <td className="whitespace-nowrap">{a.worker.name}</td>
                       <td>{ROLE_LABEL[a.role as keyof typeof ROLE_LABEL]}</td>
                       {event.groups.length > 0 && (
-                        <td className="text-sm whitespace-nowrap">{a.group ? `${a.group.name} · ${a.group.callTime ?? event.startTime}` : "—"}</td>
+                        <td className="text-sm whitespace-nowrap">{a.group ? `${a.group.name} · ${a.group.callTime ?? event.startTime}–${a.group.endTime ?? event.endTime ?? "…"}` : "—"}</td>
                       )}
                       <td>
                         <input type="time" name={`in_${a.id}`} defaultValue={a.checkIn ?? ""} className="input w-28" />

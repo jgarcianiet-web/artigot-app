@@ -9,7 +9,7 @@ import { clockWindow, hhmm, radiusOf } from "@/lib/clockRules";
 import { db } from "@/lib/db";
 import { pendingReviews } from "@/lib/reviews";
 import { requestTitle } from "@/lib/docRequests";
-import { addDays, callTime, clocksIn, isFixed, isLeadRole, formatDate, num, ROLE_LABEL, today, workedHours, type Role } from "@/lib/domain";
+import { addDays, callTime, clocksIn, leaveTime, isFixed, isLeadRole, formatDate, num, ROLE_LABEL, today, workedHours, type Role } from "@/lib/domain";
 import { Checklist } from "@/components/StaffForms";
 import { AvailabilityCalendar } from "@/components/AvailabilityCalendar";
 import { checklistFor, getUniform, lines } from "@/lib/staff";
@@ -163,7 +163,7 @@ export default async function WorkerHome() {
             <EventInfo event={a.event} role={a.role} group={a.group} />
             {busy.length > 0 && (
               <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900">
-                ⚠ Ojo: ese día también estás en {busy.map((o) => `${o.event.name} (${callTime(o.event, o.role, o.group)}${o.event.endTime ? `–${o.event.endTime}` : ""})`).join(" y ")}. Comprueba que te da tiempo a los dos.
+                ⚠ Ojo: ese día también estás en {busy.map((o) => `${o.event.name} (${callTime(o.event, o.role, o.group)}${leaveTime(o.event, o.role, o.group) ? `–${leaveTime(o.event, o.role, o.group)}` : ""})`).join(" y ")}. Comprueba que te da tiempo a los dos.
               </p>
             )}
             <div className="grid grid-cols-2 gap-2">
