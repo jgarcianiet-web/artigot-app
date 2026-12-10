@@ -63,6 +63,10 @@ model Worker {
   // Nómina mensual de un fijo (€): sus servicios valorados con su tarifa se comparan con ella y lo
   // que pase de la nómina se le paga aparte
   monthlySalary     Float?
+  // Alta anual de un 300 (YYYY-MM-DD, dentro del mismo año): alta el primer día y baja el último, sin
+  // altas y bajas por evento entre medias. Va con nómina mensual y ficha. No se renueva sola.
+  annualStart       String?
+  annualEnd         String?
   active            Boolean             @default(true)
   // Acceso a la app: teléfono normalizado + código de 6 cifras que RRHH entrega al trabajador
   phoneKey          String?             @unique
@@ -782,6 +786,8 @@ model Employment {
   endReported   Boolean   @default(false)
   // Generada sola a partir del personal confirmado (días seguidos = un alta; se baja el último día)
   auto          Boolean   @default(false)
+  // Periodo del alta anual de un 300 (se crea y actualiza desde su ficha)
+  annual        Boolean   @default(false)
   // Aviso para RRHH (p. ej. cambió después de comunicarla a la Seguridad Social)
   warning       String?
   // ANULAR: ya no corresponde y hay que anularla en RED (al marcarla anulada se borra). CORREGIR: cambió una fecha comunicada

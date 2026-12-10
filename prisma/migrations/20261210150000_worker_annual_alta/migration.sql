@@ -1,0 +1,3 @@
+ALTER TABLE "Worker" ADD COLUMN "annualStart" TEXT;
+ALTER TABLE "Worker" ADD COLUMN "annualEnd" TEXT;
+ALTER TABLE "Employment" ADD COLUMN "annual" BOOLEAN NOT NULL DEFAULT false;

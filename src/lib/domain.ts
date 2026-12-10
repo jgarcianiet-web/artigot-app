@@ -213,11 +213,27 @@ export const CONTRACT_LABEL: Record<string, string> = {
   "200": "Fijo · 200 indefinido a tiempo parcial (nómina mensual)",
 };
 export const CONTRACT_SHORT: Record<string, string> = { "300": "Extra", "100": "Fijo 100", "200": "Fijo 200" };
-type ContractInfo = { contractCode?: string | null; noClock?: boolean | null };
-/** Fijo con nómina mensual (contrato 100 o 200): no se le paga por horas ni lleva altas por actividad. */
-export const isFixed = (w: ContractInfo) => w.contractCode === "100" || w.contractCode === "200";
-/** Ficha en la app: todos menos los fijos marcados como «no ficha» (p. ej. el maître fijo). */
-export const clocksIn = (w: ContractInfo) => !(isFixed(w) && w.noClock);
+/** «Alta anual del 1 ene al 31 dic» (o null si no la tiene). */
+const shortDay = (d: string) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+export const annualText = (w: ContractInfo) => (w.annualStart && w.annualEnd && !isFixedContract(w) ? `Alta anual del ${shortDay(w.annualStart)} al ${shortDay(w.annualEnd)}` : null);
+type ContractInfo = { contractCode?: string | null; noClock?: boolean | null; annualStart?: string | null; annualEnd?: string | null };
+/** Contrato fijo 100 o 200. */
+export const isFixedContract = (w: ContractInfo) => w.contractCode === "100" || w.contractCode === "200";
+/** 300 con alta anual ese día: alta todo el periodo (sin altas y bajas por evento), nómina mensual y ficha. */
+export const annualOn = (w: ContractInfo, date: string) =>
+  !isFixedContract(w) && !!w.annualStart && !!w.annualEnd && w.annualStart <= date && date <= w.annualEnd;
+/** ¿Su alta anual toca algún día entre estas fechas? */
+export const annualOverlaps = (w: ContractInfo, from: string, to: string) =>
+  !isFixedContract(w) && !!w.annualStart && !!w.annualEnd && w.annualStart <= to && w.annualEnd >= from;
+/**
+ * Con nómina mensual (contrato 100 o 200, o un 300 con alta anual ese día): no se le paga por horas
+ * ni lleva altas por actividad.
+ */
+export const isFixed = (w: ContractInfo, date = today()) => isFixedContract(w) || annualOn(w, date);
+/** Ficha en la app: todos menos los fijos marcados como «no ficha» (p. ej. el maître fijo). Los de alta anual fichan siempre. */
+export const clocksIn = (w: ContractInfo) => !(isFixedContract(w) && w.noClock);
+/** Campos que hacen falta para saber si alguien va con nómina (para los `select` de Prisma). */
+export const CONTRACT_SELECT = { contractCode: true, noClock: true, annualStart: true, annualEnd: true } as const;
 /** Filtro de Prisma: solo extras (contrato 300 o sin indicar). */
 export const EXTRA_WHERE = { OR: [{ contractCode: null }, { contractCode: { notIn: ["100", "200"] } }] };
 /** Código de contrato a partir de lo que pone A3 («300 - PARA LA REALIZACION…», «100», «Fijo discontinuo»…). */

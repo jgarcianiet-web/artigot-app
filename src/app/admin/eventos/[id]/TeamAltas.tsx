@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { isFixed, ROLE_LABEL, type Role } from "@/lib/domain";
+import { annualOn, isFixedContract, ROLE_LABEL, type Role } from "@/lib/domain";
 import { covers } from "@/lib/employment";
 import { movementsBetween, syncAutoEmployments } from "@/lib/autoAltas";
 
@@ -11,7 +11,7 @@ const MOVE = {
 } as const;
 
 /** Alta en la Seguridad Social de cada confirmado. */
-export async function TeamAltas({ eventId, eventDate, confirmed }: { eventId: string; eventDate: string; confirmed: { id: string; role: string; workerId: string; worker: { name: string; dni: string | null; nss: string | null; a3Code: string | null; contractCode: string | null } }[] }) {
+export async function TeamAltas({ eventId, eventDate, confirmed }: { eventId: string; eventDate: string; confirmed: { id: string; role: string; workerId: string; worker: { name: string; dni: string | null; nss: string | null; a3Code: string | null; contractCode: string | null; annualStart: string | null; annualEnd: string | null } }[] }) {
   // Se calcula solo con los confirmados: aquí solo se ve (y se descargan los Excel del día)
   await syncAutoEmployments();
   const moves = await movementsBetween(eventDate, eventDate);
@@ -21,7 +21,7 @@ export async function TeamAltas({ eventId, eventDate, confirmed }: { eventId: st
   };
   const employments = await db.employment.findMany({ where: { workerId: { in: confirmed.map((a) => a.workerId) } }, select: { workerId: true, startDate: true, endDate: true, startReported: true } });
   const alta = (workerId: string) => employments.find((e) => e.workerId === workerId && covers(e, eventDate));
-  const withoutAlta = confirmed.filter((a) => !isFixed(a.worker) && !alta(a.workerId)).length;
+  const withoutAlta = confirmed.filter((a) => !isFixedContract(a.worker) && !alta(a.workerId)).length;
   const missingData = confirmed.filter((a) => !a.worker.dni || !a.worker.nss);
   return (
     <section className="card space-y-3">
@@ -50,15 +50,16 @@ export async function TeamAltas({ eventId, eventDate, confirmed }: { eventId: st
                     <td>{ROLE_LABEL[a.role as Role] ?? a.role}</td>
                     <td>
                       {(() => {
-                        if (isFixed(a.worker)) return <span className="text-xs text-stone-500">Fijo (alta todo el año)</span>;
+                        if (isFixedContract(a.worker)) return <span className="text-xs text-stone-500">Fijo (alta todo el año)</span>;
+                        if (annualOn(a.worker, eventDate)) return <span title="Alta anual: no lleva alta ni baja por evento" className="rounded-full bg-violet-600 px-2 py-0.5 text-[11px] font-semibold text-white">ALTA ANUAL</span>;
                         const m = move(a.workerId);
                         return m && <span title={m[2]} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold text-white ${m[1]}`}>{m[0]}</span>;
                       })()}
-                      {!isFixed(a.worker) && !a.worker.a3Code && <span className="ml-1 text-xs text-amber-700" title="Va en el alta masiva de A3">sin código A3</span>}
+                      {!isFixedContract(a.worker) && !a.worker.a3Code && <span className="ml-1 text-xs text-amber-700" title="Va en el alta masiva de A3">sin código A3</span>}
                     </td>
                     <td>
                       {(() => {
-                        if (isFixed(a.worker)) return <span className="text-stone-400">—</span>;
+                        if (isFixedContract(a.worker)) return <span className="text-stone-400">—</span>;
                         const e = alta(a.workerId);
                         return !e ? <span className="text-red-600">✗ Sin alta</span> : e.startReported ? <span className="text-green-700">✓ Comunicada</span> : <span className="text-amber-700">Registrada, sin comunicar</span>;
                       })()}

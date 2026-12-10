@@ -3,7 +3,7 @@ import { Empty, NewBadge, RoleBadge, ScoreBadge } from "@/components/ui";
 import { newcomers, newcomerText } from "@/lib/newcomers";
 import { db } from "@/lib/db";
 import { duplicateGroups } from "@/lib/mergeWorkers";
-import { CENTER_LABEL, isFixed, isRole, ROLE_PLURAL, ROLES, today } from "@/lib/domain";
+import { annualText, CENTER_LABEL, isFixedContract, isRole, ROLE_PLURAL, ROLES, today } from "@/lib/domain";
 import { computeScores, explainScore } from "@/lib/scoring";
 import { ENGLISH_MISSING, incompleteWorkers, mainMissing } from "@/lib/completeness";
 import { isEnglishLevel, languagesText, levelsFrom } from "@/lib/languages";
@@ -166,7 +166,7 @@ export default async function StaffList({
                       <span className="ml-2 text-[11px] text-amber-700" title="No ha activado los avisos de la app: no le llegan las convocatorias">🔕 sin avisos</span>
                     )}
                   </td>
-                  <td><RoleBadge role={w.role} />{fresh.has(w.id) && <NewBadge title={newcomerText(fresh.get(w.id)!)} />}{isFixed(w) && <span className="ml-1 rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] text-sky-800" title={w.noClock ? "Fijo, no ficha" : "Fijo"}>Fijo{w.noClock ? " · sin fichaje" : ""}</span>}</td>
+                  <td><RoleBadge role={w.role} />{fresh.has(w.id) && <NewBadge title={newcomerText(fresh.get(w.id)!)} />}{isFixedContract(w) && <span className="ml-1 rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] text-sky-800" title={w.noClock ? "Fijo, no ficha" : "Fijo"}>Fijo{w.noClock ? " · sin fichaje" : ""}</span>}{annualText(w) && <span className="ml-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[11px] text-violet-800" title={annualText(w)!}>Alta anual</span>}</td>
                   <td><ScoreBadge score={scores.get(w.id)!.score} title={explainScore(scores.get(w.id)!)} /></td>
                   <td className="whitespace-nowrap">{w.phone ? <a href={`tel:${w.phone}`}>{w.phone}</a> : <span className="text-stone-400">—</span>}</td>
                   <td className="hidden text-stone-500 md:table-cell">{w.zone}</td>

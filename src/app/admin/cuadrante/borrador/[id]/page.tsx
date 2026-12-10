@@ -32,7 +32,7 @@ export default async function Draft({ params, searchParams }: { params: Promise<
   };
 
   const [workers, busy, off, otherDrafts, rates, options] = await Promise.all([
-    db.worker.findMany({ where: { active: true }, select: { id: true, name: true, role: true, roles: true, zone: true, phone: true, contractCode: true, customRates: true }, orderBy: { name: "asc" } }),
+    db.worker.findMany({ where: { active: true }, select: { id: true, name: true, role: true, roles: true, zone: true, phone: true, contractCode: true, annualStart: true, annualEnd: true, customRates: true }, orderBy: { name: "asc" } }),
     db.assignment.findMany({ where: { status: { in: ["CONVOCADO", "CONFIRMADO"] }, event: { date: ev.date, status: { not: "CANCELADO" } } }, select: { workerId: true, event: { select: { name: true } } } }),
     db.unavailability.findMany({ where: { date: ev.date }, select: { workerId: true, only: true } }),
     db.eventDraft.findMany({ where: { date: ev.date, id: { not: d.id } }, select: { name: true, staff: true } }),

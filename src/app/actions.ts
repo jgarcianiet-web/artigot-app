@@ -43,7 +43,7 @@ import { notify } from "@/lib/push";
 import { autoReplace, candidatesFor, fillGaps, notifyInvited } from "@/lib/staffing";
 import { deleteStoredFile, storeLeadDoc } from "@/lib/files";
 import { ENGLISH_LEVELS } from "@/lib/languages";
-import { syncAutoEmployments } from "@/lib/autoAltas";
+import { syncAnnualEmployment, syncAutoEmployments } from "@/lib/autoAltas";
 const time = z.string().regex(/^\d{2}:\d{2}$/);
 const optTime = z.union([time, z.literal("")]).transform((v) => v || null);
 const optText = z.string().trim().transform((v) => v || null);
@@ -180,13 +180,15 @@ const workerSchema = z.object({
   a3Code: optText,
   a3Center: optText,
   contractCode: z.enum(["300", "100", "200"]).default("300"),
+  annualStart: optText.optional(),
+  annualEnd: optText.optional(),
   monthlySalary: z.preprocess((v) => (String(v ?? "").trim() === "" ? null : Number(String(v).replace(",", "."))), z.number().min(0, "Nómina no válida").max(20000, "Nómina no válida").nullable()),
 });
 
 const WORKER_LABELS = {
   name: "Nombre", phone: "Teléfono", email: "Email", role: "Puesto", roles: "Puestos", rating: "Valoración", zone: "Zona", englishLevel: "Inglés", otherLanguages: "Otros idiomas",
   dni: "DNI", nss: "NSS", iban: "IBAN", birthDate: "Nacimiento", address: "Dirección", a3Code: "Código A3", a3Center: "Centro A3", carSeats: "Plazas en coche", customRates: "Tarifa propia",
-  contractCode: "Contrato", noClock: "No ficha", monthlySalary: "Nómina mensual",
+  contractCode: "Contrato", noClock: "No ficha", monthlySalary: "Nómina mensual", annualStart: "Alta anual desde", annualEnd: "Alta anual hasta",
 };
 
 export async function saveWorker(_prev: string | null, form: FormData) {
@@ -198,6 +200,18 @@ export async function saveWorker(_prev: string | null, form: FormData) {
   if (key !== null && key.length < 9) return "El teléfono debe tener al menos 9 cifras";
   // Fijo (contrato 100/200): RRHH ya tiene sus datos, nada de esto es obligatorio (entra con su DNI)
   const fixed = parsed.data.contractCode !== "300";
+  // Alta anual (solo 300): alta y baja dentro del mismo año; va con nómina mensual y ficha
+  const annual = !fixed && form.get("annual") === "1";
+  if (annual) {
+    const { annualStart: a, annualEnd: b } = parsed.data;
+    const ok = (d: string | null | undefined) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
+    if (!ok(a) || !ok(b)) return "Pon las fechas de alta y de baja del alta anual";
+    if (a! > b!) return "La baja del alta anual no puede ser antes del alta";
+    if (a!.slice(0, 4) !== b!.slice(0, 4)) return "El alta anual tiene que empezar y acabar en el mismo año";
+  } else {
+    parsed.data.annualStart = null;
+    parsed.data.annualEnd = null;
+  }
   // Extras: teléfono y email obligatorios (con el teléfono entra en la app y por email le llegan los avisos de respaldo y las nóminas)
   if (!fixed && !key) return "El teléfono es obligatorio";
   if (!fixed && !parsed.data.email) return "El email es obligatorio";
@@ -219,7 +233,7 @@ export async function saveWorker(_prev: string | null, form: FormData) {
     roles, phoneKey: key, customRates: customRates ?? Prisma.DbNull,
     // «No ficha» y la nómina mensual solo tienen sentido en un fijo
     noClock: fixed && form.get("noClock") === "1",
-    monthlySalary: fixed ? parsed.data.monthlySalary : null,
+    monthlySalary: fixed || annual ? parsed.data.monthlySalary : null,
   };
   const before = id ? await db.worker.findUnique({ where: { id } }) : null;
   // A un fijo no se le exige el documento de cada dato y queda con «datos completos» (no se le piden en la app)
@@ -229,6 +243,8 @@ export async function saveWorker(_prev: string | null, form: FormData) {
   const worker = id
     ? await db.worker.update({ where: { id }, data })
     : await db.worker.create({ data: { ...data, accessCode: newAccessCode() } });
+  // Su periodo de alta anual en Altas y bajas
+  await syncAnnualEmployment(worker, before, by);
   let storedDocs: string[];
   try {
     storedDocs = await storeIdentityDocs(worker.id, form, by, true);
@@ -333,12 +349,16 @@ export async function bulkWorkers(_prev: string | null, form: FormData): Promise
   if (action.startsWith("contrato:")) {
     // Fijo: se mantiene el 100 o 200 que ya tuviera (si no, 100); «sin fichaje» = no ficha
     const kind = action.slice(9);
-    const workers = await db.worker.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, contractCode: true, dataCompleteAt: true } });
+    const workers = await db.worker.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, role: true, contractCode: true, dataCompleteAt: true, annualStart: true, annualEnd: true } });
     for (const w of workers) {
       const contractCode = kind === "300" ? "300" : w.contractCode === "200" ? "200" : "100";
       // Como en la ficha: un fijo queda con «datos completos» (RRHH ya tiene sus datos, no se le piden en la app)
       const complete = kind !== "300" && !w.dataCompleteAt ? { dataCompleteAt: new Date() } : {};
-      await db.worker.update({ where: { id: w.id }, data: { contractCode, noClock: kind === "fijo-sin", ...(kind === "300" && { monthlySalary: null }), ...complete } });
+      // Al pasar a fijo deja de tener alta anual (los fijos están de alta todo el año)
+      const dropAnnual = kind !== "300" && !!w.annualStart;
+      // Un 300 con alta anual sigue con su nómina mensual
+      await db.worker.update({ where: { id: w.id }, data: { contractCode, noClock: kind === "fijo-sin", ...(kind === "300" && !w.annualStart && { monthlySalary: null }), ...(dropAnnual && { annualStart: null, annualEnd: null }), ...complete } });
+      if (dropAnnual) await syncAnnualEmployment({ ...w, annualStart: null, annualEnd: null }, w, by);
     }
     const label = kind === "300" ? "extra (300)" : kind === "fijo" ? "fijo" : "fijo sin fichaje";
     if (workers.length) await auditAdmin(by, "Trabajador", "Contrato", `Marcados como ${label} ${workers.length}: ${workers.map((w) => w.name).join(", ")}`.slice(0, 1000));

@@ -42,7 +42,7 @@ export type Llamamiento = {
 export async function monthLlamamientos(from: string, to: string) {
   const [employments, s] = await Promise.all([
     db.employment.findMany({
-      where: { startDate: { gte: from, lte: to }, worker: EXTRA_WHERE },
+      where: { startDate: { gte: from, lte: to }, annual: false, worker: EXTRA_WHERE },
       include: { worker: { select: { id: true, name: true, role: true, a3Code: true, firstName: true, surname1: true, surname2: true, irpf: true } } },
       orderBy: [{ worker: { name: "asc" } }, { startDate: "asc" }],
     }),

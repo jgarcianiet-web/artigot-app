@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Empty, RoleBadge } from "@/components/ui";
 import { db } from "@/lib/db";
-import { clocksIn, CONTRACT_SHORT, euro, formatDate, num, today } from "@/lib/domain";
+import { annualOn, annualText, clocksIn, CONTRACT_SHORT, euro, isFixedContract, formatDate, num, today } from "@/lib/domain";
 import { monthRange, payrollLines } from "@/lib/payroll";
 
 /**
- * Fijos (contrato 100 / 200): cobran su nómina mensual. Aquí se ve cada mes lo que han trabajado,
+ * Fijos (contrato 100 / 200) y 300 con alta anual: cobran su nómina mensual. Aquí se ve cada mes lo que han trabajado,
  * valorado con su tarifa, frente a su nómina: lo que pasa de la nómina se les paga aparte.
  * Quien no ficha (p. ej. el maître fijo) cuenta con el horario previsto de cada evento.
  */
@@ -14,11 +14,12 @@ export default async function Fixed({ searchParams }: { searchParams: Promise<{ 
   const month = sp.mes && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : today().slice(0, 7);
   const { from, to } = monthRange(`${month}-01`);
   const [workers, lines] = await Promise.all([
-    db.worker.findMany({ where: { active: true, contractCode: { in: ["100", "200"] } }, orderBy: { name: "asc" } }),
+    db.worker.findMany({ where: { active: true, OR: [{ contractCode: { in: ["100", "200"] } }, { annualStart: { lte: to }, annualEnd: { gte: from } }] }, orderBy: { name: "asc" } }),
     payrollLines(from, to),
   ]);
   const rows = workers.map((w) => {
-    const mine = lines.filter((l) => l.a.workerId === w.id);
+    // Un 300 con alta anual: solo sus servicios dentro del alta anual
+    const mine = lines.filter((l) => l.a.workerId === w.id && (isFixedContract(w) || annualOn(w, l.a.event.date)));
     const value = Math.round(mine.reduce((s, l) => s + l.amount, 0) * 100) / 100;
     const hours = mine.reduce((s, l) => s + (l.billedHours ?? 0), 0);
     const salary = w.monthlySalary;
@@ -38,7 +39,7 @@ export default async function Fixed({ searchParams }: { searchParams: Promise<{ 
         <Link href={`/admin/fijos?mes=${shift(1)}`} className="btn" aria-label="Mes siguiente">›</Link>
       </div>
       <p className="text-sm text-stone-500">
-        Personal fijo (contrato 100 o 200) con nómina mensual. Sus servicios se valoran con su tarifa; lo que pase de la nómina se le paga aparte. Para marcar a alguien como fijo: en su ficha o seleccionando a varios en Personal.
+        Personal fijo (contrato 100 o 200) y extras con alta anual, con nómina mensual. Sus servicios se valoran con su tarifa; lo que pase de la nómina se le paga aparte. Para marcar a alguien como fijo: en su ficha o seleccionando a varios en Personal.
       </p>
       {rows.length === 0 ? (
         <Empty>No hay nadie marcado como fijo.</Empty>
@@ -58,7 +59,7 @@ export default async function Fixed({ searchParams }: { searchParams: Promise<{ 
                   <tr key={r.w.id} className="align-top">
                     <td>
                       <Link href={`/admin/personal/${r.w.id}`} className="link">{r.w.name}</Link>
-                      <div className="text-xs text-stone-500">{CONTRACT_SHORT[r.w.contractCode ?? ""]}{clocksIn(r.w) ? "" : " · no ficha (horario previsto)"}</div>
+                      <div className="text-xs text-stone-500">{isFixedContract(r.w) ? CONTRACT_SHORT[r.w.contractCode ?? ""] : annualText(r.w)}{clocksIn(r.w) ? "" : " · no ficha (horario previsto)"}</div>
                       {r.mine.length > 0 && (
                         <details className="mt-1 text-xs">
                           <summary className="cursor-pointer text-stone-500">Ver servicios</summary>
