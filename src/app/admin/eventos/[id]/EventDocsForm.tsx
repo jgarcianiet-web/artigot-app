@@ -5,7 +5,7 @@ import { startTransition, useActionState, useRef } from "react";
 type Result = { ok: boolean; message: string } | null;
 const MAX_TOTAL = 38 * 1024 * 1024;
 
-/** Subir documentos del evento para el maître y los camareros responsables (PDF o fotos, varios a la vez). */
+/** Subir documentos del evento para el maître y los camareros responsables (PDF, fotos o Excel, varios a la vez). */
 export function EventDocsForm({ action }: { action: (prev: Result, form: FormData) => Promise<Result> }) {
   const [r, run, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
@@ -28,7 +28,7 @@ export function EventDocsForm({ action }: { action: (prev: Result, form: FormDat
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <input name="files" type="file" multiple accept="application/pdf,.pdf,image/*" required className="min-w-0 flex-1 text-sm" />
+        <input name="files" type="file" multiple accept="application/pdf,.pdf,image/*,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" required className="min-w-0 flex-1 text-sm" />
         <input name="title" maxLength={120} placeholder="Título (opcional, si es uno)" className="input w-56" />
         <button className="btn btn-primary btn-sm" disabled={pending}>{pending ? "Subiendo…" : "Subir"}</button>
       </div>

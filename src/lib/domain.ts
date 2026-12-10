@@ -49,7 +49,7 @@ export function needFor(event: Needs, role: Role) {
   return event.needMozos;
 }
 
-export type GroupTime = { callTime: string | null } | null | undefined;
+export type GroupTime = { callTime: string | null; endTime?: string | null } | null | undefined;
 
 /**
  * Hora de citación: los mozos entran a la hora de descarga si está definida; en los eventos con grupos,
@@ -58,6 +58,12 @@ export type GroupTime = { callTime: string | null } | null | undefined;
 export function callTime(event: { startTime: string; unloadTime: string | null }, role: string, group?: GroupTime) {
   if (role === "MOZO") return event.unloadTime || event.startTime;
   return group?.callTime || event.startTime;
+}
+
+/** Hora de salida: la del grupo si la tiene (los mozos no van en grupos), si no la de fin del evento. */
+export function leaveTime(event: { endTime: string | null }, role: string, group?: GroupTime) {
+  if (role === "MOZO") return event.endTime;
+  return group?.endTime || event.endTime;
 }
 
 const TZ = "Europe/Madrid";
@@ -227,12 +233,15 @@ export function parseContract(v: string): string | null {
 }
 /** Horas previstas del servicio (para el coste de quien no ficha). */
 export const plannedHours = (e: { startTime: string; endTime: string | null }) => hoursBetween(e.startTime, e.endTime);
-/** Horas para el coste: las fichadas o corregidas; si no ficha, las previstas del evento (desde la hora de su grupo). */
+/** Horas para el coste: las fichadas o corregidas; si no ficha, las previstas del evento (con la entrada y salida de su grupo). */
 export const costHours = (
   a: Parameters<typeof workedHours>[0] & { group?: GroupTime },
   w: ContractInfo,
   e: { startTime: string; endTime: string | null },
-) => workedHours(a) ?? (clocksIn(w) ? null : plannedHours({ startTime: a.group?.callTime || e.startTime, endTime: e.endTime }));
+) => workedHours(a) ?? (clocksIn(w) ? null : plannedHours({ startTime: a.group?.callTime || e.startTime, endTime: a.group?.endTime || e.endTime }));
 
 /** Centros de la empresa en A3 (cada uno con su convenio) */
 export const CENTER_LABEL: Record<string, string> = { "1": "1 · Madrid", "2": "2 · Segovia" };
+
+/** Icono de un documento según su tipo: PDF, foto u hoja de cálculo. */
+export const docIcon = (mime: string) => (mime === "application/pdf" ? "📄" : mime.startsWith("image/") ? "🖼" : "📊");

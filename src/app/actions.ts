@@ -527,18 +527,25 @@ export async function saveEvent(_prev: string | null, form: FormData) {
       after(async () => {
         const people = await db.assignment.findMany({
           where: { eventId: event.id, status: { in: ["CONVOCADO", "CONFIRMADO"] } },
-          select: { workerId: true, role: true, group: { select: { callTime: true } } },
+          select: { workerId: true, role: true, group: { select: { callTime: true, endTime: true } } },
         });
-        // Quien entra a la hora de su grupo (o de la descarga) no cambia de hora aunque cambie la del servicio
-        const ownTime = (p: (typeof people)[number]) => !!p.group?.callTime || (p.role === "MOZO" && !!event.unloadTime);
+        // Quien entra a la hora de su grupo (o de la descarga) no cambia de hora aunque cambie la del servicio,
+        // y quien sale a la hora de su grupo tampoco cambia de salida aunque cambie la de fin
+        const ownStart = (p: (typeof people)[number]) => !!p.group?.callTime || (p.role === "MOZO" && !!event.unloadTime);
+        const ownEnd = (p: (typeof people)[number]) => p.role !== "MOZO" && !!p.group?.endTime;
         const hourOnly = `hora: ${event.startTime}`;
-        for (const [list, text] of [
-          [people.filter((p) => !ownTime(p)), changes],
-          [people.filter(ownTime), changes.filter((c) => c !== hourOnly)],
-        ] as const) {
-          if (!list.length || !text.length) continue;
+        const endOnly = `hora de fin: ${event.endTime}`;
+        const byText = new Map<string, { workerIds: string[]; text: string[] }>();
+        for (const p of people) {
+          const text = changes.filter((c) => !(ownStart(p) && c === hourOnly) && !(ownEnd(p) && c === endOnly)) as string[];
+          const k = text.join("|");
+          if (!byText.has(k)) byText.set(k, { workerIds: [], text });
+          byText.get(k)!.workerIds.push(p.workerId);
+        }
+        for (const { workerIds, text } of byText.values()) {
+          if (!text.length) continue;
           await notify({
-            workerIds: list.map((p) => p.workerId),
+            workerIds,
             workerUrl: `/app/eventos/${event.id}`,
             title: `Cambios en ${event.name}`,
             body: `Nueva ${text.join(", ")}`,
@@ -557,10 +564,10 @@ export async function saveEvent(_prev: string | null, form: FormData) {
 
 async function groupsFromTemplate(eventId: string, templateId: string) {
   const t = await db.eventTemplate.findUnique({ where: { id: templateId } });
-  const list = Array.isArray(t?.groups) ? (t.groups as { name?: string; callTime?: string | null; need?: number }[]) : [];
+  const list = Array.isArray(t?.groups) ? (t.groups as { name?: string; callTime?: string | null; endTime?: string | null; need?: number }[]) : [];
   if (list.length)
     await db.eventGroup.createMany({
-      data: list.map((g, i) => ({ eventId, name: String(g.name ?? `Grupo ${i + 1}`), callTime: g.callTime ?? null, need: Number(g.need) || 0, position: i })),
+      data: list.map((g, i) => ({ eventId, name: String(g.name ?? `Grupo ${i + 1}`), callTime: g.callTime ?? null, endTime: g.endTime ?? null, need: Number(g.need) || 0, position: i })),
     });
 }
 
@@ -581,7 +588,7 @@ export async function saveAsTemplate(eventId: string, _prev: string | null, form
     notes: e.notes,
     checklist: e.checklist,
     venueId: e.venueId,
-    groups: (await db.eventGroup.findMany({ where: { eventId }, orderBy: { position: "asc" } })).map((g) => ({ name: g.name, callTime: g.callTime, need: g.need })),
+    groups: (await db.eventGroup.findMany({ where: { eventId }, orderBy: { position: "asc" } })).map((g) => ({ name: g.name, callTime: g.callTime, endTime: g.endTime, need: g.need })),
   };
   await db.eventTemplate.upsert({ where: { name }, create: { name, ...data }, update: data });
   revalidatePath("/admin/plantillas");
@@ -758,7 +765,7 @@ export async function setAssignmentStatus(id: string, status: string) {
 /** RRHH aprueba (o no) que alguien confirmado no vaya, cuando lo pidió a menos de 24 h del evento. */
 // ---------- Documentos del evento para el maître y los camareros responsables ----------
 
-/** Sube uno o varios documentos (PDF o fotos) que solo ven RRHH y quien dirige el evento, y les avisa. */
+/** Sube uno o varios documentos (PDF, fotos o Excel) que solo ven RRHH y quien dirige el evento, y les avisa. */
 export async function uploadEventDocs(eventId: string, _prev: { ok: boolean; message: string } | null, form: FormData) {
   const by = await requireAdmin();
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);

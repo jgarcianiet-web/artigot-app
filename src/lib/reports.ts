@@ -31,7 +31,7 @@ export async function buildReport(from: string, to: string) {
         status: true,
         withdrew: true,
         checkIn: true,
-        group: { select: { callTime: true } },
+        group: { select: { callTime: true, endTime: true } },
         createdAt: true,
         respondedAt: true,
         event: { select: { date: true, startTime: true, unloadTime: true } },

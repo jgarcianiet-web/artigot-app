@@ -30,11 +30,21 @@ export function FileLink({ href, title, className, children }: { href: string; t
   );
 }
 
-type State = { kind: "loading" } | { kind: "image"; url: string } | { kind: "pdf"; pages: number } | { kind: "other"; url: string } | { kind: "error"; url?: string };
+type Sheet = { name: string; rows: string[][]; more: boolean };
+type State =
+  | { kind: "loading" }
+  | { kind: "image"; url: string }
+  | { kind: "pdf"; pages: number }
+  | { kind: "sheet"; sheets: Sheet[] }
+  | { kind: "other"; url: string }
+  | { kind: "error"; url?: string };
 
-/** Visor a pantalla completa: fotos y PDF (dibujado página a página: la app del móvil no abre PDFs). */
+const SHEET_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "text/csv"];
+
+/** Visor a pantalla completa: fotos, PDF (dibujado página a página: la app del móvil no abre PDFs) y Excel (como tabla). */
 function DocViewer({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [tab, setTab] = useState(0);
   const pagesBox = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -60,6 +70,13 @@ function DocViewer({ src, title, onClose }: { src: string; title: string; onClos
       if (!res.ok) throw new Error(String(res.status));
       const blob = await res.blob();
       if (cancelled) return;
+      if (SHEET_TYPES.includes(blob.type)) {
+        objectUrl = URL.createObjectURL(blob);
+        const url = objectUrl;
+        const r = await fetch(`${src}/hoja`).then((x) => (x.ok ? (x.json() as Promise<{ sheets: Sheet[] | null }>) : null)).catch(() => null);
+        if (cancelled) return;
+        return setState(r?.sheets ? { kind: "sheet", sheets: r.sheets } : { kind: "other", url });
+      }
       if (blob.type.startsWith("image/") || blob.type !== "application/pdf") {
         objectUrl = URL.createObjectURL(blob);
         return setState({ kind: blob.type.startsWith("image/") ? "image" : "other", url: objectUrl });
@@ -112,10 +129,49 @@ function DocViewer({ src, title, onClose }: { src: string; title: string; onClos
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {state.kind === "image" && <img src={state.url} alt={title} className="w-full rounded-md bg-white object-contain shadow-sm" />}
         {state.kind === "other" && <a href={state.url} download className="btn">Descargar</a>}
+        {state.kind === "sheet" && <SheetView sheets={state.sheets} tab={Math.min(tab, state.sheets.length - 1)} onTab={setTab} />}
+        {state.kind === "sheet" && <a href={src} download className="btn w-full">Descargar el Excel</a>}
         {state.kind === "pdf" && state.pages > 30 && <p className="text-xs text-stone-500">Se muestran las 30 primeras páginas de {state.pages}.</p>}
         <div ref={pagesBox} className="space-y-3" />
         {state.kind !== "loading" && <button type="button" onClick={close} className="btn w-full">‹ Volver</button>}
       </div>
+    </div>
+  );
+}
+
+/** Hojas del Excel como tablas, con pestañas si hay varias. */
+function SheetView({ sheets, tab, onTab }: { sheets: Sheet[]; tab: number; onTab: (i: number) => void }) {
+  if (!sheets.length) return <p className="text-sm text-stone-500">El Excel está vacío.</p>;
+  const sheet = sheets[tab];
+  return (
+    <div className="space-y-2">
+      {sheets.length > 1 && (
+        <div className="flex gap-1 overflow-x-auto" role="tablist">
+          {sheets.map((sh, i) => (
+            <button key={i} type="button" role="tab" aria-selected={i === tab} onClick={() => onTab(i)} className={`btn btn-sm whitespace-nowrap ${i === tab ? "btn-primary" : ""}`}>
+              {sh.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {sheet.rows.length ? (
+        <div className="overflow-x-auto rounded-md bg-white shadow-sm">
+          <table className="min-w-full border-collapse text-xs">
+            <tbody>
+              {sheet.rows.map((row, r) => (
+                <tr key={r} className={r === 0 ? "bg-stone-50 font-semibold" : ""}>
+                  {row.map((c, i) => (
+                    <td key={i} className="border border-stone-200 px-2 py-1 align-top whitespace-pre-wrap">{c}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-sm text-stone-500">Esta hoja está vacía.</p>
+      )}
+      {sheet.more && <p className="text-xs text-stone-500">Se muestra solo el principio de la hoja (300 filas y 30 columnas). Descarga el Excel para verla entera.</p>}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { deleteEventDoc, uploadEventDocs } from "@/app/actions";
 import { ConfirmButton } from "@/components/client";
 import { db } from "@/lib/db";
 import { EventDocsForm } from "./EventDocsForm";
+import { docIcon } from "@/lib/domain";
 
 const when = (d: Date) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
@@ -13,7 +14,7 @@ export async function EventDocs({ eventId, leads }: { eventId: string; leads: st
       <div>
         <h2>📄 Documentos para el maître y los responsables</h2>
         <p className="text-xs text-stone-500">
-          Escaleta, plano de mesas, minuta, alergias… Solo los ven RRHH y el maître y los camareros responsables confirmados
+          Escaleta, plano de mesas, minuta, alergias… en PDF, foto o Excel. Solo los ven RRHH y el maître y los camareros responsables confirmados
           {leads.length ? ` (ahora: ${leads.join(", ")})` : " (aún no hay ninguno confirmado)"}, en el evento de su app. Al subirlos se les avisa.
         </p>
       </div>
@@ -22,7 +23,7 @@ export async function EventDocs({ eventId, leads }: { eventId: string; leads: st
           {docs.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center gap-2 py-2">
               <span className="min-w-0 flex-1">
-                {d.file.mime === "application/pdf" ? "📄" : "🖼"} <a href={`/api/files/${d.fileId}`} target="_blank" className="link font-medium">{d.title}</a>
+                {docIcon(d.file.mime)} <a href={`/api/files/${d.fileId}`} target="_blank" className="link font-medium">{d.title}</a>
                 <span className="text-xs text-stone-500"> · {Math.max(1, Math.round(d.file.size / 1024))} KB · {d.uploadedBy}, {when(d.createdAt)}</span>
               </span>
               <form action={deleteEventDoc.bind(null, d.id)}>

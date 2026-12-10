@@ -6,7 +6,8 @@ import { notify } from "./push";
 import { computeScores } from "./scoring";
 
 /**
- * Grupos de los eventos grandes: cada grupo tiene su maître o camarero responsable y su hora de entrada.
+ * Grupos de los eventos grandes: cada grupo tiene su maître o camarero responsable, su hora de entrada y,
+ * si sale antes o después que el resto, su hora de salida.
  * Los mozos van aparte (con la hora de descarga) y nunca entran en un grupo.
  */
 
@@ -23,6 +24,7 @@ export const GROUP_WITH_LEAD = {
 export type GroupWithLead = {
   name: string;
   callTime: string | null;
+  endTime?: string | null;
   assignments: { role: string; worker: { name: string; phone: string | null } }[];
 };
 
@@ -123,11 +125,11 @@ export function notifyGroupChange(assignmentIds: string[]) {
   });
 }
 
-/** «Grupo 2 · Maître: Rosa Blanco · Entrada 17:30» */
+/** «Grupo 2 · Maître: Rosa Blanco · Entrada 17:30 · Salida 23:00» */
 export function groupLine(g: GroupWithLead, eventStart: string, role: string | null = null) {
   const lead = groupLead(g);
   const leadText = lead && !(role && isLeadRole(role)) ? ` · ${lead.label}: ${lead.name}` : "";
-  return `${g.name}${leadText} · Entrada ${g.callTime || eventStart}`;
+  return `${g.name}${leadText} · Entrada ${g.callTime || eventStart}${g.endTime ? ` · Salida ${g.endTime}` : ""}`;
 }
 
 /** Maître (o responsable) general del evento con grupos: quien dirige y no está en ningún grupo. */

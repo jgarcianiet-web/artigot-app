@@ -38,6 +38,11 @@ export default async function Templates() {
                   <td className="whitespace-nowrap">
                     {t.startTime}–{t.endTime}
                     {t.unloadTime && <div className="text-xs text-stone-500">descarga {t.unloadTime}</div>}
+                    {templateGroups(t.groups).map((g, i) => (
+                      <div key={i} className="text-xs text-stone-500">
+                        {g.name ?? `Grupo ${i + 1}`}: {g.callTime || t.startTime}–{g.endTime || t.endTime}
+                      </div>
+                    ))}
                   </td>
                   <td className="text-sm">
                     {[
@@ -64,4 +69,9 @@ export default async function Templates() {
       )}
     </div>
   );
+}
+
+/** Grupos guardados en la plantilla (con su hora de entrada y, si la tienen, de salida). */
+function templateGroups(v: unknown) {
+  return Array.isArray(v) ? (v as { name?: string; callTime?: string | null; endTime?: string | null }[]) : [];
 }

@@ -13,7 +13,7 @@ export async function liveTeam(eventId: string, now = new Date(), leadWorkerId?:
     include: {
       assignments: {
         where: { status: "CONFIRMADO" },
-        include: { worker: { select: { id: true, name: true, phone: true, contractCode: true, noClock: true } }, group: { select: { id: true, name: true, callTime: true } } },
+        include: { worker: { select: { id: true, name: true, phone: true, contractCode: true, noClock: true } }, group: { select: { id: true, name: true, callTime: true, endTime: true } } },
         orderBy: { worker: { name: "asc" } },
       },
     },

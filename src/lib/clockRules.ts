@@ -1,10 +1,10 @@
-import { addDays, callTime, type GroupTime } from "./domain";
+import { addDays, callTime, leaveTime, type GroupTime } from "./domain";
 
 /**
  * Reglas del fichaje:
  *  - Distancia máxima al lugar del evento: la del evento o CLOCK_RADIUS_M (200 m por defecto).
  *  - Horario normal: desde CLOCK_MARGIN_MIN antes de la hora de citación del puesto hasta CLOCK_MARGIN_MIN
- *    después de la hora de fin del evento. Fuera de ese horario se puede fichar, pero hay que escribir el motivo
+ *    después de su hora de salida (la de su grupo o, si no tiene, la de fin del evento). Fuera de ese horario se puede fichar, pero hay que escribir el motivo
  *    (entrada antes de tiempo o salida tarde), que ve RRHH.
  *  - Límite: no se ficha más de CLOCK_LIMIT_H horas antes de la citación ni después del fin (otro día/otro evento).
  * Todo se valida en el servidor con su propia hora; el móvil solo aporta la posición.
@@ -57,11 +57,13 @@ type EventTimes = { date: string; startTime: string; endTime: string | null; unl
 export function serviceSpan(event: EventTimes, role: string, group?: GroupTime) {
   const start = madridTime(event.date, callTime(event, role, group));
   const serviceStart = madridTime(event.date, event.startTime);
+  const endTime = leaveTime(event, role, group);
   let end: Date;
-  if (event.endTime) {
-    end = madridTime(event.date, event.endTime);
-    // Fin igual o anterior al inicio del servicio: termina al día siguiente (p. ej. 18:00 → 02:00)
-    if (end <= serviceStart) end = madridTime(addDays(event.date, 1), event.endTime);
+  if (endTime) {
+    end = madridTime(event.date, endTime);
+    // Salida igual o anterior a la entrada: termina al día siguiente (p. ej. 18:00 → 02:00).
+    // Se compara con la entrada de la persona: un grupo de montaje puede salir antes de que empiece el servicio.
+    if (end <= start) end = madridTime(addDays(event.date, 1), endTime);
   } else {
     end = new Date(serviceStart.getTime() + DEFAULT_DURATION_H * 3600_000);
   }

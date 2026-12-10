@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { callTime, ROLE_LABEL, type Role } from "@/lib/domain";
+import { callTime, leaveTime, ROLE_LABEL, type Role } from "@/lib/domain";
 
 /** Datos del personal confirmado de un evento para tramitar el alta en la Seguridad Social (gestoría / A3). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -46,7 +46,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       role: ROLE_LABEL[a.role as Role] ?? a.role,
       date: event.date,
       start: callTime(event, a.role, a.group),
-      end: event.endTime,
+      end: leaveTime(event, a.role, a.group),
       venue: event.venue,
       missing,
     });

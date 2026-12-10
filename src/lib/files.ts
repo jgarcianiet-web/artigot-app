@@ -42,12 +42,32 @@ export async function storeSignDoc(file: File) {
   return save(Buffer.from(await file.arrayBuffer()), { scope: "SIGNDOC", mime: "application/pdf" });
 }
 
-/** Documento de un evento para quien lo dirige (PDF o foto, hasta 10 MB): lo ven RRHH, el maître y los camareros responsables. */
+/** Hojas de cálculo que se aceptan en los documentos del evento (tipo por extensión: el móvil a veces no lo indica). */
+export const SHEET_MIME = {
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  xls: "application/vnd.ms-excel",
+  csv: "text/csv",
+} as const;
+export const isSheet = (mime: string) => (Object.values(SHEET_MIME) as string[]).includes(mime);
+export const sheetExt = (mime: string) => (Object.entries(SHEET_MIME).find(([, m]) => m === mime)?.[0] ?? null) as keyof typeof SHEET_MIME | null;
+
+/** ¿El contenido es de verdad lo que dice la extensión? (xlsx es un zip, xls un archivo de Office antiguo, csv texto) */
+function looksLike(ext: keyof typeof SHEET_MIME, b: Buffer) {
+  if (ext === "xlsx") return b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  if (ext === "xls") return b.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
+  return !b.subarray(0, 4096).includes(0);
+}
+
+/** Documento de un evento para quien lo dirige (PDF, foto o Excel, hasta 10 MB): lo ven RRHH, el maître y los camareros responsables. */
 export async function storeLeadDoc(file: File, eventId: string) {
-  const pdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-  if (!pdf && !IMAGE_TYPES.includes(file.type)) throw new Error(`«${file.name}»: sube un PDF o una foto.`);
+  const name = file.name.toLowerCase();
+  const pdf = file.type === "application/pdf" || name.endsWith(".pdf");
+  const ext = (Object.keys(SHEET_MIME) as (keyof typeof SHEET_MIME)[]).find((e) => name.endsWith(`.${e}`)) ?? null;
+  if (!pdf && !ext && !IMAGE_TYPES.includes(file.type)) throw new Error(`«${file.name}»: sube un PDF, una foto o un Excel.`);
   if (file.size === 0 || file.size > MAX_SIGNDOC_BYTES) throw new Error(`«${file.name}» es demasiado grande (máximo 10 MB).`);
-  return save(Buffer.from(await file.arrayBuffer()), { scope: "LEADDOC", eventId, mime: pdf ? "application/pdf" : file.type });
+  const data = Buffer.from(await file.arrayBuffer());
+  if (ext && !looksLike(ext, data)) throw new Error(`«${file.name}» no parece un archivo .${ext} válido.`);
+  return save(data, { scope: "LEADDOC", eventId, mime: pdf ? "application/pdf" : ext ? SHEET_MIME[ext] : file.type });
 }
 
 /** Foto del chat interno de RRHH (solo la ve RRHH). */

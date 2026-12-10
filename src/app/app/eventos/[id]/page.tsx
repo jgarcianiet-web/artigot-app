@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/ui";
 import { requireWorker } from "@/lib/auth";
 import { recentMessages, visibleRooms } from "@/lib/chat";
 import { db } from "@/lib/db";
-import { callTime, formatDate, isLeadRole, today } from "@/lib/domain";
+import { callTime, docIcon, formatDate, isLeadRole, today } from "@/lib/domain";
 import { reviewWindowOpen } from "@/lib/reviews";
 import { Checklist } from "@/components/StaffForms";
 import { checklistFor, getUniform } from "@/lib/staff";
@@ -101,7 +101,7 @@ export default async function WorkerEvent({ params, searchParams }: { params: Pr
               <div className="space-y-1.5">
                 {docs.map((d) => (
                   <FileLink key={d.id} href={`/api/files/${d.fileId}`} title={d.title} className="btn w-full justify-start">
-                    {d.file.mime === "application/pdf" ? "📄" : "🖼"} <span className="truncate">{d.title}</span>
+                    {docIcon(d.file.mime)} <span className="truncate">{d.title}</span>
                   </FileLink>
                 ))}
               </div>
