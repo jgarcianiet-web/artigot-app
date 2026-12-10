@@ -333,10 +333,12 @@ export async function bulkWorkers(_prev: string | null, form: FormData): Promise
   if (action.startsWith("contrato:")) {
     // Fijo: se mantiene el 100 o 200 que ya tuviera (si no, 100); «sin fichaje» = no ficha
     const kind = action.slice(9);
-    const workers = await db.worker.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, contractCode: true } });
+    const workers = await db.worker.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, contractCode: true, dataCompleteAt: true } });
     for (const w of workers) {
       const contractCode = kind === "300" ? "300" : w.contractCode === "200" ? "200" : "100";
-      await db.worker.update({ where: { id: w.id }, data: { contractCode, noClock: kind === "fijo-sin", ...(kind === "300" && { monthlySalary: null }) } });
+      // Como en la ficha: un fijo queda con «datos completos» (RRHH ya tiene sus datos, no se le piden en la app)
+      const complete = kind !== "300" && !w.dataCompleteAt ? { dataCompleteAt: new Date() } : {};
+      await db.worker.update({ where: { id: w.id }, data: { contractCode, noClock: kind === "fijo-sin", ...(kind === "300" && { monthlySalary: null }), ...complete } });
     }
     const label = kind === "300" ? "extra (300)" : kind === "fijo" ? "fijo" : "fijo sin fichaje";
     if (workers.length) await auditAdmin(by, "Trabajador", "Contrato", `Marcados como ${label} ${workers.length}: ${workers.map((w) => w.name).join(", ")}`.slice(0, 1000));
