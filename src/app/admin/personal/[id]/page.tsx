@@ -38,7 +38,7 @@ import { DocumentUploadForm, RequestDocForm } from "@/components/StaffForms";
 import { requestTitle } from "@/lib/docRequests";
 import { DOC_LABEL, docState, formatIban } from "@/lib/staff";
 import { db } from "@/lib/db";
-import { CENTER_LABEL, CONTRACT_SHORT, euro, formatDate, isFixed, loginId, num, ownRatesText, today, workedHours } from "@/lib/domain";
+import { annualText, CENTER_LABEL, CONTRACT_SHORT, euro, formatDate, isFixedContract, loginId, num, ownRatesText, today, workedHours } from "@/lib/domain";
 import { getAutomation } from "@/lib/automation";
 import { type Slot, SLOT_SHORT } from "@/lib/slots";
 import { languagesText } from "@/lib/languages";
@@ -381,8 +381,9 @@ export default async function WorkerDetail({ params, searchParams }: { params: P
             <dt className="text-stone-500">Contrato</dt>
             <dd>
               {CONTRACT_SHORT[worker.contractCode ?? "300"]}
-              {isFixed(worker) && (worker.noClock ? " · no ficha" : " · ficha")}
-              {isFixed(worker) && worker.monthlySalary != null && ` · nómina ${euro(worker.monthlySalary)}`}
+              {isFixedContract(worker) && (worker.noClock ? " · no ficha" : " · ficha")}
+              {annualText(worker) && ` · ${annualText(worker)} (ficha)`}
+              {(isFixedContract(worker) || annualText(worker)) && worker.monthlySalary != null && ` · nómina ${euro(worker.monthlySalary)}`}
             </dd>
             <dt className="text-stone-500">Código A3</dt><dd>{worker.a3Code ?? <Missing />}</dd>
             <dt className="text-stone-500">Centro A3</dt>

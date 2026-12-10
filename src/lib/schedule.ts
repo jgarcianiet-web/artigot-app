@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { db } from "./db";
-import { addDays, callTime, clocksIn, costHours, hoursBetween, isFixed, leaveTime, payable, rateFor, ROLE_LABEL, type Role } from "./domain";
+import { addDays, annualOn, callTime, clocksIn, costHours, hoursBetween, isFixed, isFixedContract, leaveTime, payable, rateFor, ROLE_LABEL, type Role } from "./domain";
 import { movementsBetween } from "./autoAltas";
 import { monthRange } from "./payroll";
 
@@ -40,7 +40,7 @@ export async function weekSchedule(monday: string) {
       include: {
         assignments: {
           where: { status: { in: ["CONVOCADO", "CONFIRMADO"] } },
-          include: { worker: { select: { id: true, name: true, customRates: true, contractCode: true, noClock: true } }, group: { select: { name: true, callTime: true, endTime: true } } },
+          include: { worker: { select: { id: true, name: true, customRates: true, contractCode: true, noClock: true, annualStart: true, annualEnd: true } }, group: { select: { name: true, callTime: true, endTime: true } } },
         },
       },
       orderBy: [{ date: "asc" }, { startTime: "asc" }],
@@ -57,7 +57,7 @@ export async function weekSchedule(monday: string) {
   // Borradores: el personal previsto, con su importe según el horario del borrador
   const draftWorkers = await db.worker.findMany({
     where: { id: { in: drafts.flatMap((d) => (d.staff as { workerId: string }[]).map((x) => x.workerId)) } },
-    select: { id: true, name: true, customRates: true, contractCode: true },
+    select: { id: true, name: true, customRates: true, contractCode: true, annualStart: true, annualEnd: true },
   });
   const dw = new Map(draftWorkers.map((w) => [w.id, w]));
   const draftEvents = drafts.map((d): ScheduleEvent & { date: string; startTime: string } => {
@@ -69,7 +69,7 @@ export async function weekSchedule(monday: string) {
         const w = dw.get(x.workerId)!;
         const call = callTime(ev, x.role);
         return {
-          assignmentId: `${d.id}-${x.workerId}`, workerId: x.workerId, name: w.name, role: x.role, status: "PREVISTO", fixed: isFixed(w),
+          assignmentId: `${d.id}-${x.workerId}`, workerId: x.workerId, name: w.name, role: x.role, status: "PREVISTO", fixed: isFixed(w, d.date),
           time: `${call}/${ev.endTime ?? "CIERRE"}`, clocked: false,
           amount: payable(hoursBetween(call, ev.endTime), rateFor(rates, x.role, ev.type, w.customRates)).amount,
         };
@@ -100,7 +100,7 @@ export async function weekSchedule(monday: string) {
             const clocked = !!a.checkIn;
             const hours = costHours(a, a.worker, e) ?? hoursBetween(call, leave);
             return {
-              assignmentId: a.id, workerId: a.workerId, name: a.worker.name, role: a.role, status: a.status, fixed: isFixed(a.worker),
+              assignmentId: a.id, workerId: a.workerId, name: a.worker.name, role: a.role, status: a.status, fixed: isFixed(a.worker, e.date),
               time: clocked ? `${a.checkIn}/${a.checkOut ?? "…"}` : `${call}/${leave ?? "CIERRE"}`,
               clocked,
               amount: payable(hours, rateFor(rates, a.role, e.type, a.worker.customRates)).amount,
@@ -125,9 +125,9 @@ export async function weekSchedule(monday: string) {
   const { from } = monthRange(sunday);
   const start = from < monday ? from : monday;
   const fixed = await db.worker.findMany({
-    where: { active: true, contractCode: { in: ["100", "200"] } },
+    where: { active: true, OR: [{ contractCode: { in: ["100", "200"] } }, { annualStart: { lte: sunday }, annualEnd: { gte: start } }] },
     select: {
-      id: true, name: true, monthlySalary: true, noClock: true, contractCode: true, customRates: true,
+      id: true, name: true, monthlySalary: true, noClock: true, contractCode: true, annualStart: true, annualEnd: true, customRates: true,
       assignments: { where: { status: "CONFIRMADO", event: { date: { gte: start, lte: sunday } } }, include: { event: true, group: { select: { callTime: true, endTime: true } } } },
     },
     orderBy: { name: "asc" },
@@ -135,7 +135,7 @@ export async function weekSchedule(monday: string) {
   const value = (w: (typeof fixed)[number], since: string) =>
     Math.round(
       w.assignments
-        .filter((a) => a.event.date >= since)
+        .filter((a) => a.event.date >= since && (isFixedContract(w) || annualOn(w, a.event.date)))
         .reduce((s, a) => s + payable(costHours(a, w, a.event) ?? hoursBetween(callTime(a.event, a.role, a.group), leaveTime(a.event, a.role, a.group)), rateFor(rates, a.role, a.event.type, w.customRates)).amount, 0) * 100,
     ) / 100;
   const fixedRows = fixed.map((w) => {

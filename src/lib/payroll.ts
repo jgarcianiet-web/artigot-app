@@ -1,10 +1,11 @@
 import { db } from "./db";
-import { costHours, EXTRA_WHERE, payable, rateFor } from "./domain";
+import { annualOn, costHours, EXTRA_WHERE, payable, rateFor } from "./domain";
 
 /**
  * Servicios confirmados del periodo con sus horas e importe. Con `extras` solo los del personal
  * extra (contrato 300), que es a quien se paga por horas; los fijos van en su nómina mensual y aquí
- * solo cuentan para el coste (quien no ficha, con las horas previstas del evento).
+ * solo cuentan para el coste (quien no ficha, con las horas previstas del evento). Un 300 con alta
+ * anual va con nómina: sus servicios de esas fechas tampoco entran con `extras`.
  */
 export async function payrollLines(from: string, to: string, opts: { extras?: boolean } = {}) {
   const [assignments, rates] = await Promise.all([
@@ -15,7 +16,7 @@ export async function payrollLines(from: string, to: string, opts: { extras?: bo
     }),
     db.rate.findMany(),
   ]);
-  return assignments.map((a) => {
+  return assignments.filter((a) => !opts.extras || !annualOn(a.worker, a.event.date)).map((a) => {
     const hours = costHours(a, a.worker, a.event);
     const rate = rateFor(rates, a.role, a.event.type, a.worker.customRates);
     const { billedHours, amount, bonus } = payable(hours, rate);

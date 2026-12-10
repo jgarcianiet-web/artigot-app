@@ -1,7 +1,7 @@
 import { auditAdmin } from "./audit";
 import { notify } from "./push";
 import { db } from "./db";
-import { addDays, EXTRA_WHERE, isFixed, passesMidnight, ROLE_LABEL, today, type Role } from "./domain";
+import { addDays, annualOn, CONTRACT_SELECT, EXTRA_WHERE, isFixed, passesMidnight, ROLE_LABEL, today, type Role } from "./domain";
 
 /**
  * Altas y bajas automáticas en la Seguridad Social a partir del personal confirmado.
@@ -31,10 +31,12 @@ async function workDays(from: string, to: string, workerIds?: string[]) {
   const rows = await db.assignment.findMany({
     // Solo el personal extra (contrato 300): los fijos tienen el alta todo el año
     where: { status: "CONFIRMADO", event: { date: { gte: from, lte: to } }, worker: EXTRA_WHERE, ...(workerIds && { workerId: { in: workerIds } }) },
-    select: { workerId: true, role: true, checkIn: true, checkOut: true, event: { select: { date: true, startTime: true, endTime: true, name: true } } },
+    select: { workerId: true, role: true, checkIn: true, checkOut: true, worker: { select: CONTRACT_SELECT }, event: { select: { date: true, startTime: true, endTime: true, name: true } } },
   });
   const by = new Map<string, Map<string, Work>>();
   for (const a of rows) {
+    // Con alta anual ese día ya está de alta: ni alta ni baja por el evento
+    if (annualOn(a.worker, a.event.date)) continue;
     const days = by.get(a.workerId) ?? new Map<string, Work>();
     const prev = days.get(a.event.date);
     // Pasa de medianoche según lo fichado (si ya ha fichado la salida) o, si no, según el horario del evento:
@@ -76,7 +78,7 @@ export async function syncAutoEmployments(opts: { actor?: string } = {}) {
       const work = await workDays(addDays(t, -LOOKBACK_DAYS), addDays(to, 1));
       const employments = await tx.employment.findMany({
         where: { OR: [{ endDate: null }, { endDate: { gte: from } }], startDate: { lte: addDays(to, 1) } },
-        include: { worker: { select: { contractCode: true, name: true } } },
+        include: { worker: { select: { ...CONTRACT_SELECT, name: true } } },
       });
       /** Pone un aviso para RED (y avisa a RRHH si es nuevo). ANULAR: anularla; CORREGIR: corregir una fecha comunicada. */
       const warn = async (e: (typeof employments)[number], warning: string, kind: "ANULAR" | "CORREGIR", extra: Record<string, unknown> = {}) => {
@@ -148,9 +150,11 @@ export async function syncAutoEmployments(opts: { actor?: string } = {}) {
           await tx.employment.delete({ where: { id: e.id } });
           removed++;
         } else {
-          const warning = isFixed(e.worker)
-            ? "Ahora es fijo (no lleva altas por actividad): anula esta alta en RED si no corresponde."
-            : "Ya no tiene servicios en estas fechas: anula el alta en RED.";
+          const warning = annualOn(e.worker, e.startDate) || annualOn(e.worker, e.endDate ?? e.startDate)
+            ? "Tiene alta anual en estas fechas: anula esta alta en RED si no corresponde."
+            : isFixed(e.worker)
+              ? "Ahora es fijo (no lleva altas por actividad): anula esta alta en RED si no corresponde."
+              : "Ya no tiene servicios en estas fechas: anula el alta en RED.";
           if (e.warning !== warning) await warn(e, warning, "ANULAR");
         }
       }
@@ -255,3 +259,58 @@ export const employmentWarnings = (workerIds?: string[]) =>
     include: { worker: { select: { id: true, name: true } } },
     orderBy: { startDate: "asc" },
   });
+
+// ---------- Alta anual ----------
+
+export const ANNUAL_NOTE = "Alta anual";
+
+/**
+ * Deja el periodo de alta anual de un 300 como dice su ficha: uno por año, de la fecha de alta a la
+ * de baja. Si ya estaba comunicado a RED y cambia una fecha o se quita, avisa en vez de borrarlo.
+ */
+export async function syncAnnualEmployment(
+  worker: { id: string; name: string; role: string; annualStart: string | null; annualEnd: string | null },
+  before: { annualStart: string | null; annualEnd: string | null } | null,
+  by: string,
+) {
+  const start = worker.annualStart;
+  const end = worker.annualEnd;
+  if (before?.annualStart === start && before?.annualEnd === end) return;
+  const years = [...new Set([start, before?.annualStart].filter(Boolean).map((d) => d!.slice(0, 4)))];
+  const existing = await db.employment.findMany({ where: { workerId: worker.id, annual: true, OR: years.map((y) => ({ startDate: { startsWith: y } })) }, orderBy: { startDate: "asc" } });
+  const warnIt = (id: string, warning: string, kind: "ANULAR" | "CORREGIR", data: Record<string, unknown> = {}) =>
+    db.employment.update({ where: { id }, data: { ...data, warning, warningKind: kind, warningAt: new Date() } });
+  let current = start ? existing.find((e) => e.startDate.slice(0, 4) === start.slice(0, 4)) ?? existing.find((e) => !e.startReported) : undefined;
+  for (const e of existing) {
+    if (e.id === current?.id) continue;
+    if (e.startReported || e.endReported) await warnIt(e.id, "Se ha quitado o cambiado el alta anual: anula esta alta en RED.", "ANULAR");
+    else await db.employment.delete({ where: { id: e.id } });
+  }
+  if (!start || !end) {
+    if (existing.length) await auditAdmin(by, "Alta S. S.", "Alta anual", `${worker.name}: quitada el alta anual`, { entityId: worker.id });
+    // Vuelve a llevar altas y bajas por evento
+    await syncAutoEmployments({ actor: by });
+    return;
+  }
+  const category = ROLE_LABEL[worker.role as Role] ?? worker.role;
+  if (!current) {
+    current = await db.employment.create({
+      data: { workerId: worker.id, startDate: start, endDate: end, contractType: AUTO_CONTRACT, category, endReason: AUTO_END_REASON, notes: ANNUAL_NOTE, annual: true, createdBy: by },
+    });
+  } else {
+    const warnings = [
+      current.startDate !== start && current.startReported && `El alta comunicada era el ${current.startDate}; ahora es el ${start}. Corrígela en RED.`,
+      current.endDate !== end && current.endReported && `La baja comunicada era el ${current.endDate}; ahora es el ${end}. Corrígela en RED.`,
+    ].filter(Boolean) as string[];
+    const data = {
+      startDate: start, endDate: end,
+      ...(current.startDate !== start && { startReported: false }),
+      ...(current.endDate !== end && { endReported: false }),
+    };
+    if (warnings.length) await warnIt(current.id, warnings.join(" "), "CORREGIR", data);
+    else await db.employment.update({ where: { id: current.id }, data });
+  }
+  await auditAdmin(by, "Alta S. S.", "Alta anual", `${worker.name}: alta anual del ${start} al ${end}`, { entityId: worker.id });
+  // Las altas por evento que caen dentro dejan de hacer falta
+  await syncAutoEmployments({ actor: by });
+}

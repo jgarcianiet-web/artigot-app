@@ -31,11 +31,21 @@ type Worker = {
   contractCode?: string | null;
   noClock?: boolean;
   monthlySalary?: number | null;
+  annualStart?: string | null;
+  annualEnd?: string | null;
 };
+
+/** Año que se propone para un alta anual nueva: en diciembre, el siguiente. */
+function defaultYear() {
+  const d = new Date();
+  return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+}
 
 /** Tipo de contrato: extra (300) o fijo con nómina mensual (100 / 200), con o sin fichaje. */
 function ContractFields({ worker, code, setCode }: { worker?: Worker; code: string; setCode: (c: string) => void }) {
   const fixed = code !== "300";
+  const [annual, setAnnual] = useState(!!worker?.annualStart);
+  const year = defaultYear();
   return (
     <div className="space-y-3">
       <div>
@@ -57,6 +67,34 @@ function ContractFields({ worker, code, setCode }: { worker?: Worker; code: stri
             <input id="monthlySalary" name="monthlySalary" inputMode="decimal" className="input" defaultValue={worker?.monthlySalary ?? ""} placeholder="1165,14" />
             <p className="mt-1 text-xs text-stone-500">Sus servicios se valoran con su tarifa; en «Horas y pagos → Fijos» se ve lo que lleva cada mes y lo que pasa de la nómina, que se le paga aparte.</p>
           </div>
+        </div>
+      )}
+      {!fixed && (
+        <div className="space-y-3 rounded-lg border border-stone-200 bg-white p-3">
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="annual" value="1" checked={annual} onChange={(e) => setAnnual(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
+            <span><strong>Alta anual</strong>: se le da de alta a principios de año y de baja a final de año, sin altas ni bajas por cada evento. Va con nómina mensual y ficha.</span>
+          </label>
+          {annual && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="annualStart">Fecha de alta</label>
+                <input id="annualStart" name="annualStart" type="date" className="input" defaultValue={worker?.annualStart ?? `${year}-01-01`} required />
+              </div>
+              <div>
+                <label className="label" htmlFor="annualEnd">Fecha de baja</label>
+                <input id="annualEnd" name="annualEnd" type="date" className="input" defaultValue={worker?.annualEnd ?? `${year}-12-31`} required />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="annualSalary">Nómina mensual (€, opcional)</label>
+                <input id="annualSalary" name="monthlySalary" inputMode="decimal" className="input" defaultValue={worker?.monthlySalary ?? ""} placeholder="1165,14" />
+              </div>
+              <p className="text-xs text-stone-500 sm:col-span-2">
+                Dentro de estas fechas no se le generan altas ni bajas por evento y sus servicios no entran en los pagos por horas: van en «Horas y pagos → Fijos», frente a su nómina.
+                El alta y la baja salen en los Excel de A3 de esos dos días. No se renueva sola: el año que viene hay que volver a ponerla.
+              </p>
+            </div>
+          )}
         </div>
       )}
       <p className="text-xs text-stone-500">

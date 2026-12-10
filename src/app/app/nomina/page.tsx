@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireWorker } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { clocksIn, euro, formatDate, isFixed, num, ROLE_LABEL, today, type Role } from "@/lib/domain";
+import { annualOverlaps, clocksIn, euro, formatDate, isFixedContract, num, ROLE_LABEL, today, type Role } from "@/lib/domain";
 import { deductions, getPaySettings, halfFromKey, halfLabel, netOf, payPeriod } from "@/lib/pay";
 import { workerMonth } from "@/lib/staff";
 import { monthRecordDocs } from "@/lib/timeRecord";
@@ -22,9 +22,10 @@ export default async function MyPay({ searchParams }: { searchParams: Promise<{ 
   const [m, s, worker] = await Promise.all([
     workerMonth(me.id, month),
     getPaySettings(),
-    db.worker.findUniqueOrThrow({ where: { id: me.id }, select: { iban: true, contractCode: true, noClock: true } }),
+    db.worker.findUniqueOrThrow({ where: { id: me.id }, select: { iban: true, contractCode: true, noClock: true, annualStart: true, annualEnd: true } }),
   ]);
-  if (isFixed(worker)) return <FixedMonth month={month} current={current} m={m} noClock={!clocksIn(worker)} slip={<PayslipLink workerId={me.id} month={month} />} />;
+  // Con nómina ese mes: fijo, o 300 con alta anual en alguna fecha del mes
+  if (isFixedContract(worker) || annualOverlaps(worker, `${month}-01`, `${month}-31`)) return <FixedMonth month={month} current={current} m={m} noClock={!clocksIn(worker)} slip={<PayslipLink workerId={me.id} month={month} />} />;
   const record = (await monthRecordDocs(month, me.id))[0];
   const halves = await Promise.all([1, 2].map((n) => payPeriod(halfFromKey(`${month}-${n}`)!, { workerId: me.id })));
   const [y, mm] = month.split("-").map(Number);

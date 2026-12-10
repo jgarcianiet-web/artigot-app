@@ -23,7 +23,7 @@ export function datesBetween(from: string, to: string, weekdays: number[]) {
 }
 
 /** Sondeos abiertos que le afectan a un trabajador (por puesto) con alguna fecha futura, y sus respuestas. */
-export async function openPollsFor(worker: { id: string; role: string; roles: string[]; contractCode?: string | null }) {
+export async function openPollsFor(worker: { id: string; role: string; roles: string[]; contractCode?: string | null; annualStart?: string | null; annualEnd?: string | null }) {
   // Los fijos (contrato indefinido) trabajan a tiempo completo: no se les pregunta la disponibilidad
   if (isFixed(worker)) return [];
   const t = today();
@@ -74,8 +74,8 @@ export async function availableOn(date: string) {
 
 /** Personal activo al que va dirigido un sondeo (por puesto; sin puestos = todos). Los fijos no: están a tiempo completo. */
 export async function pollTargets(roles: string[]) {
-  const workers = await db.worker.findMany({ where: { active: true, ...EXTRA_WHERE }, select: { id: true, role: true, roles: true } });
-  return workers.filter((w) => !roles.length || workerRoles(w).some((r) => roles.includes(r)));
+  const workers = await db.worker.findMany({ where: { active: true, ...EXTRA_WHERE }, select: { id: true, role: true, roles: true, annualStart: true, annualEnd: true } });
+  return workers.filter((w) => !isFixed(w) && (!roles.length || workerRoles(w).some((r) => roles.includes(r))));
 }
 
 type Defer = (job: () => Promise<unknown>) => void;
