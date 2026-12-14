@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useActionState, useState } from "react";
 import { saveWorker } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/client";
@@ -42,9 +43,8 @@ function defaultYear() {
 }
 
 /** Tipo de contrato: extra (300) o fijo con nómina mensual (100 / 200), con o sin fichaje. */
-function ContractFields({ worker, code, setCode }: { worker?: Worker; code: string; setCode: (c: string) => void }) {
+function ContractFields({ worker, code, setCode, annual, setAnnual }: { worker?: Worker; code: string; setCode: (c: string) => void; annual: boolean; setAnnual: (a: boolean) => void }) {
   const fixed = code !== "300";
-  const [annual, setAnnual] = useState(!!worker?.annualStart);
   const year = defaultYear();
   return (
     <div className="space-y-3">
@@ -73,7 +73,7 @@ function ContractFields({ worker, code, setCode }: { worker?: Worker; code: stri
         <div className="space-y-3 rounded-lg border border-stone-200 bg-white p-3">
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="annual" value="1" checked={annual} onChange={(e) => setAnnual(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
-            <span><strong>Alta anual</strong>: se le da de alta a principios de año y de baja a final de año, sin altas ni bajas por cada evento. Va con nómina mensual y ficha.</span>
+            <span><strong>Alta anual</strong>: se le da de alta a principios de año y de baja a final de año, sin altas ni bajas por cada evento. Va con nómina mensual y ficha. Teléfono, email, DNI, Seguridad Social, IBAN y documentos no son obligatorios para guardar; lo que falte se le sigue pidiendo en la app.</span>
           </label>
           {annual && (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -111,6 +111,9 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
   // Contrato: con un fijo (100/200) RRHH ya tiene sus datos y no se exigen teléfono, email ni documentos
   const [code, setCode] = useState(worker?.contractCode ?? "300");
   const fixed = code !== "300";
+  // Extra 300 con alta anual: como en un fijo, se puede guardar aunque falten teléfono, email, datos o documentos
+  const [annual, setAnnual] = useState(!!worker?.annualStart);
+  const optional = fixed || annual;
   return (
     <ActionForm action={action} prepare={(f) => shrinkFormImages(f, IDENTITY_FILE_KEYS)} className="card max-w-2xl space-y-4">
       {worker && <input type="hidden" name="id" value={worker.id} />}
@@ -121,11 +124,11 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
         </div>
         <div>
           <label className="label">Teléfono (WhatsApp)</label>
-          <input name="phone" type="tel" className="input" defaultValue={worker?.phone ?? ""} placeholder="600 123 456" required={!fixed} />
+          <input name="phone" type="tel" className="input" defaultValue={worker?.phone ?? ""} placeholder="600 123 456" required={!optional} />
         </div>
         <div>
           <label className="label">Email</label>
-          <input name="email" type="email" className="input" defaultValue={worker?.email ?? ""} required={!fixed} />
+          <input name="email" type="email" className="input" defaultValue={worker?.email ?? ""} required={!optional} />
         </div>
         <div>
           <label className="label">Puesto principal</label>
@@ -165,7 +168,7 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
         <fieldset className="grid gap-4 rounded-lg border border-stone-200 p-4 sm:col-span-2 sm:grid-cols-2">
           <legend className="px-1 text-sm font-semibold">Datos laborales (también los puede completar el trabajador en su app)</legend>
           <p className="text-xs text-stone-500 sm:col-span-2">El DNI, la Seguridad Social y el IBAN siempre van con su documento adjunto.</p>
-          <IdentityFields values={{ dni: worker?.dni ?? null, nss: worker?.nss ?? null, iban: worker?.iban ?? null }} docs={docs} required={false} docsOptional={fixed} inputClass="input mt-1" />
+          <IdentityFields values={{ dni: worker?.dni ?? null, nss: worker?.nss ?? null, iban: worker?.iban ?? null }} docs={docs} required={false} docsOptional={optional} inputClass="input mt-1" />
           <div>
             <label className="label">Fecha de nacimiento</label>
             <input name="birthDate" type="date" className="input" defaultValue={worker?.birthDate ?? ""} />
@@ -177,7 +180,7 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
         </fieldset>
         <fieldset className="rounded-lg border border-stone-200 bg-stone-50 p-4 sm:col-span-2">
           <legend className="px-1 text-sm font-semibold">Solo RRHH (el trabajador no lo ve)</legend>
-          <div className="mb-3"><ContractFields worker={worker} code={code} setCode={setCode} /></div>
+          <div className="mb-3"><ContractFields worker={worker} code={code} setCode={setCode} annual={annual} setAnnual={setAnnual} /></div>
           <label className="label" htmlFor="a3Code">Código de trabajador en A3</label>
           <input id="a3Code" name="a3Code" className="input" defaultValue={worker?.a3Code ?? ""} />
           <label className="label mt-3" htmlFor="a3Center">Centro en A3 (decide el convenio)</label>
@@ -219,7 +222,11 @@ export function WorkerForm({ worker, docs = {} }: { worker?: Worker; docs?: DocS
         </div>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <SubmitButton>{worker ? "Guardar cambios" : "Crear trabajador"}</SubmitButton>
+      <div className="flex flex-wrap gap-2">
+        <SubmitButton>{worker ? "Guardar cambios" : "Crear trabajador"}</SubmitButton>
+        {/* Cancelar: sin guardar nada, vuelve a su ficha (o a Personal si es nuevo) */}
+        <Link href={worker ? `/admin/personal/${worker.id}` : "/admin/personal"} className="btn">Cancelar</Link>
+      </div>
     </ActionForm>
   );
 }
