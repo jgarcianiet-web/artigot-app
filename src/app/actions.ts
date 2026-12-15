@@ -40,7 +40,7 @@ import { DOC_LABEL, lines, validDniNie, validIban } from "@/lib/staff";
 import { checkIdentityDocs, storeIdentityDocs } from "@/lib/identityDocs";
 import { addDays, EVENT_TYPE_LABEL, EVENT_TYPES, formatDate, isRole, LEAD_ROLES, OWN_RATE_ROLES, ROLE_LABEL, ROLES, type Role } from "@/lib/domain";
 import { notify } from "@/lib/push";
-import { autoReplace, candidatesFor, fillGaps, notifyInvited } from "@/lib/staffing";
+import { autoReplace, candidatesFor, notifyInvited } from "@/lib/staffing";
 import { deleteStoredFile, storeLeadDoc } from "@/lib/files";
 import { ENGLISH_LEVELS } from "@/lib/languages";
 import { syncAnnualEmployment, syncAutoEmployments } from "@/lib/autoAltas";
@@ -749,13 +749,6 @@ export async function inviteWorkers(eventId: string, role: Role, form: FormData)
     invited.push({ workerId: id, role });
   }
   notifyInvited(event, invited);
-  revalidatePath(`/admin/eventos/${eventId}`);
-}
-
-/** Convoca automáticamente a los mejores candidatos hasta cubrir los huecos de cada puesto. */
-export async function autoFill(eventId: string) {
-  await requireAdmin();
-  await fillGaps(eventId);
   revalidatePath(`/admin/eventos/${eventId}`);
 }
 

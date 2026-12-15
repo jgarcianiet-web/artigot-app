@@ -13,7 +13,7 @@ Aplicación para que RRHH gestione de forma rápida el personal de **bodas y eve
 - **Panel**: eventos de los próximos 30 días con su cobertura y aviso de los que en 7 días aún no tienen el personal completo.
 - **Personal**: fichas con puesto, teléfono, valoración, zona, días no disponibles e historial. En cada ficha aparece su **código de acceso** a la app y en qué dispositivos tiene los avisos activos.
 - **Dar de baja o borrar a varios a la vez** (Personal): casillas y «seleccionar a todos». Quien ya tiene pagos registrados no se borra (se da de baja) para no perder el histórico de nóminas.
-- **Eventos y convocatoria**: número de camareros, maîtres y mozos necesarios y hora de descarga de los mozos. **Autocompletar** convoca en un clic a los mejores candidatos libres ese día. Cada convocado **recibe un aviso en el móvil** y acepta o rechaza desde la app.
+- **Eventos y convocatoria**: número de camareros, maîtres y mozos necesarios y hora de descarga de los mozos. Las listas de disponibles salen sin nadie marcado; **⚡ Selección automática** marca a los mejores candidatos libres ese día como «recomendado» y RRHH decide a quién convoca con «Convocar seleccionados». Cada convocado **recibe un aviso en el móvil** y acepta o rechaza desde la app.
 - **Chat del evento**: lo ven RRHH y el personal **confirmado** en ese evento. Quien rechaza o es cancelado deja de verlo. Los mensajes llegan al momento y quien no tiene la app abierta recibe una notificación push. El menú **Chats** reúne todos los chats, con los no leídos primero.
 - **Calendario**: vista mensual con los eventos coloreados por cobertura (verde completo, ámbar faltan respuestas, rojo faltan personas), el personal libre de cada día y alta de un evento pulsando el día.
 - **Importar desde Excel**: sube vuestra lista (.xlsx o CSV). Reconoce las columnas aunque se llamen distinto («Móvil», «Categoría», «Apellidos»…) y entiende «camarera», «metre» o «mozo de descarga». Muestra una vista previa con errores y duplicados antes de guardar. Se puede volver a importar sin duplicar a nadie (se identifica por teléfono). Hay plantilla descargable y **exportación de los códigos de acceso** a Excel para repartirlos.
@@ -128,7 +128,7 @@ Aplicación para que RRHH gestione de forma rápida el personal de **bodas y eve
 | Fiabilidad (12 meses) | −25 por cada ausencia, −8 por retirarse después de confirmar y −4 por fichar más de 10 min tarde. |
 | Rotación | −2 por cada servicio de los últimos 30 días, para repartir el trabajo entre quienes están igualados. |
 
-- En cada evento, **⚡ Selección automática** convoca a los mejor puntuados que estén libres ese día. Cubre primero maître y responsable, y nunca convoca a la misma persona para dos puestos.
+- En cada evento, **⚡ Selección automática** recomienda (marca en cada lista) a los mejor puntuados que estén libres ese día; no se convoca a nadie hasta pulsar «Convocar seleccionados». Cubre primero maître y responsable, y nunca recomienda a la misma persona para dos puestos.
 - **Reposición automática** (activada por defecto en cada evento): si alguien rechaza, se retira o RRHH marca que «No puede», se convoca solo al siguiente mejor puntuado del mismo puesto y RRHH recibe un aviso con el nombre del sustituto, o de que no queda nadie libre. A quien rechazó no se le vuelve a convocar a ese evento. En la lista de candidatos, al pasar el ratón por la puntuación se ve su desglose. La ficha de cada trabajador muestra su puntuación, la media por criterio y todas sus valoraciones.
 
 **El día del evento**
