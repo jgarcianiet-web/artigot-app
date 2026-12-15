@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { accessText, mailEnabled } from "@/lib/mail";
 import { EmailCode } from "./EmailCode";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
-import { AdminPhotoUpload } from "./AdminPhoto";
+import { AdminPhotoUpload, RequestPhotoButton } from "./AdminPhoto";
 import { PhotoReview } from "@/components/PhotoReview";
 import { PHOTO_STATUS } from "@/lib/photo";
 import {
@@ -133,6 +133,7 @@ export default async function WorkerDetail({ params, searchParams }: { params: P
           <div className="mt-2 space-y-2">
             {worker.photoStatus === "PENDIENTE" && worker.photoFileId && <PhotoReview workerId={worker.id} />}
             {worker.photoStatus === "RECHAZADA" && worker.photoNote && <p className="text-xs text-red-700">Foto rechazada: {worker.photoNote}. Se le ha pedido otra.</p>}
+            {(!worker.photoFileId || worker.photoStatus === "RECHAZADA") && worker.active && <RequestPhotoButton id={worker.id} />}
             <AdminPhotoUpload id={worker.id} />
           </div>
         </div>

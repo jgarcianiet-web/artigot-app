@@ -308,6 +308,22 @@ export async function reviewPhotoAction(workerId: string, accept: boolean, form:
   revalidatePath("/admin", "layout");
 }
 
+/** RRHH le pide la foto de perfil: aviso al móvil (o email si no tiene la app) que lleva a su pantalla de foto. */
+export async function requestPhoto(workerId: string, _prev: string | null): Promise<string | null> {
+  const by = await requireAdmin();
+  const w = await db.worker.findUniqueOrThrow({ where: { id: workerId }, select: { name: true } });
+  await notify({
+    workerIds: [workerId],
+    workerUrl: "/app/perfil#foto",
+    title: "RRHH te pide tu foto de perfil",
+    body: "Hazte una foto de frente, con la cara bien visible, o elígela de la galería desde tu perfil.",
+    emailFallback: true,
+    tag: `foto-${workerId}`,
+  });
+  await auditAdmin(by, "Trabajador", "Foto pedida", `${w.name}: se le ha pedido la foto de perfil`, { entityId: workerId });
+  return "Foto pedida: le ha llegado un aviso.";
+}
+
 export async function adminUploadPhoto(workerId: string, _prev: string | null, form: FormData): Promise<string | null> {
   const by = await requireAdmin();
   const file = form.get("photo");

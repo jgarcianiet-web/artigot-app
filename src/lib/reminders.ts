@@ -11,7 +11,7 @@ import { DOC_LABEL, DOC_WARN_DAYS } from "./staff";
 import { generateTimeRecords, monthLabel, shiftMonth } from "./timeRecord";
 import { audit } from "./audit";
 import { GROUP_WITH_LEAD, groupLine } from "./groups";
-import { incompleteWorkers, missingText } from "./completeness";
+import { incompleteWorkers, missingText, onlyPhoto } from "./completeness";
 import { backupNow } from "./backup";
 import { syncAutoEmployments } from "./autoAltas";
 import { migrateFilesToStorage, sweepOrphanFiles } from "./files";
@@ -306,19 +306,23 @@ export async function runReminders(now = new Date()) {
     for (const w of await incompleteWorkers()) {
       const key = w.upcoming ? `datos:${w.id}:${today}` : `datos:${w.id}:c${Math.floor(dayNumber / REMINDERS.DATA_EVERY_DAYS)}`;
       if (!(await claim(key))) continue;
+      // Si solo le falta la foto, el aviso habla solo de la foto
+      const photo = onlyPhoto(w.missing);
       await notify({
         workerIds: [w.id],
-        workerUrl: "/app/perfil",
-        title: w.upcoming ? "Completa tus datos antes del servicio" : "Completa tus datos",
-        body: `Te falta: ${missingText(w.missing)}. Sin ello no podemos darte de alta ni pagarte. Complétalo en tu perfil.`,
+        workerUrl: photo ? "/app/perfil#foto" : "/app/perfil",
+        title: photo ? "Sube tu foto de perfil" : w.upcoming ? "Completa tus datos antes del servicio" : "Completa tus datos",
+        body: photo
+          ? "RRHH necesita tu foto de perfil: de frente y con la cara bien visible. Hazla o elígela desde tu perfil."
+          : `Te falta: ${missingText(w.missing)}. Sin ello no podemos darte de alta ni pagarte. Complétalo en tu perfil.`,
         tag: "datos",
       });
       // Quien aún no ha entrado en la app no recibe avisos: se le escribe al email
       if (!w.devices && w.email && mailEnabled()) {
         await sendMail(
           w.email,
-          "Completa tus datos en la app de Artigot",
-          `Hola ${w.name.split(" ")[0]},\n\nen la app de Artigot te falta: ${missingText(w.missing)}. Sin ello no podemos darte de alta ni pagarte.\nEntra con tu ${loginId(w)?.label ?? "DNI"} y tu código de acceso y complétalo en tu perfil. Si no tienes el código, pídeselo a RRHH.`,
+          photo ? "Sube tu foto de perfil en la app de Artigot" : "Completa tus datos en la app de Artigot",
+          `Hola ${w.name.split(" ")[0]},\n\n${photo ? "RRHH necesita tu foto de perfil: de frente y con la cara bien visible." : `en la app de Artigot te falta: ${missingText(w.missing)}. Sin ello no podemos darte de alta ni pagarte.`}\nEntra con tu ${loginId(w)?.label ?? "DNI"} y tu código de acceso y complétalo en tu perfil. Si no tienes el código, pídeselo a RRHH.`,
           [],
           { button: { label: "Completar mis datos", url: loginUrl() } },
         ).catch((e) => console.error("email datos", w.id, e));
