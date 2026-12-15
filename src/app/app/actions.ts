@@ -343,6 +343,25 @@ export async function saveReviews(eventId: string, _prev: ReviewResult | null, f
 
 // ---------- Día del evento (maître / camarero responsable) ----------
 
+/** El responsable marca la salida de alguien de su equipo que ya tiene la entrada (p. ej. sin batería). Queda como fichaje manual. */
+export async function markDeparture(assignmentId: string) {
+  const me = await requireWorker();
+  const a = await db.assignment.findUnique({ where: { id: assignmentId }, include: { event: true, group: true } });
+  if (!a || a.status !== "CONFIRMADO" || !a.checkIn || a.checkOut || a.workerId === me.id || !(await isEventLead(a.eventId, me.id))) return;
+  const w = clockWindow(a.event, a.role, a.group);
+  const now = new Date();
+  if (now < w.firstAt || now > w.lastAt) return;
+  const note = `Salida marcada por ${me.name}`;
+  await db.assignment.update({
+    where: { id: a.id },
+    data: { checkOut: nowTime(), checkOutManual: true, notes: a.notes ? `${a.notes} · ${note}` : note },
+  });
+  const who = await db.worker.findUnique({ where: { id: a.workerId }, select: { name: true } });
+  await audit(me.name, "Trabajador", "Horas", "Salida marcada", `${me.name} marca la salida de ${who?.name ?? "?"} en ${a.event.name}`, { entityId: a.eventId });
+  revalidatePath(`/app/eventos/${a.eventId}/equipo`);
+  revalidatePath(`/admin/eventos/${a.eventId}`);
+}
+
 /** El responsable marca la llegada de alguien de su equipo (p. ej. sin batería). Queda como fichaje manual. */
 export async function markArrival(assignmentId: string) {
   const me = await requireWorker();

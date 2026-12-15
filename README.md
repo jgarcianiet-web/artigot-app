@@ -151,7 +151,7 @@ Aplicación para que RRHH gestione de forma rápida el personal de **bodas y eve
 | Copia de seguridad nocturna (03:00), si falla | A RRHH |
 
   Los tiempos están en `REMINDERS` (`src/lib/reminders.ts`). Con `REMINDERS=off` se desactivan.
-- **Panel en directo** para el maître o camarero responsable (en la app) y para RRHH (botón «🔴 En directo» del evento). Muestra quién trabaja, quién no ha fichado (en rojo, con botón para llamar) y quién ha salido, y se actualiza cada 30 s. El responsable puede **marcar la llegada** de alguien que no puede fichar, por ejemplo si se ha quedado sin batería; queda como fichaje manual con su nombre.
+- **Panel en directo** para el maître o camarero responsable (en la app) y para RRHH (botón «🔴 En directo» del evento). Muestra quién trabaja, quién no ha fichado (en rojo, con botón para llamar) y quién ha salido, y se actualiza cada 30 s. El responsable puede **marcar la llegada y la salida** de alguien de su equipo que no puede fichar, por ejemplo si se ha quedado sin batería; queda como fichaje manual con su nombre.
 - **Incidencias** (roturas, quejas, accidentes, personal) con hasta 5 fotos y la persona implicada. Las registra el responsable desde el móvil o RRHH. RRHH recibe un aviso, las ve en el evento y en el menú «Incidencias», y las marca como resueltas.
 - **Chat con fotos y ubicación**: botones 📷 y 📍. Las fotos se reducen en el móvil antes de enviarse y solo las ven RRHH y el personal confirmado del evento. Las fotos de incidencias solo las ven RRHH y el responsable.
 

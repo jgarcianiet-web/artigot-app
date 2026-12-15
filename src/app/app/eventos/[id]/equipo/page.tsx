@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { formatDate } from "@/lib/domain";
 import { liveTeam } from "@/lib/live";
 import { isEventLead } from "@/lib/reviews";
-import { markArrival, reportIncident } from "../../../actions";
+import { markArrival, markDeparture, reportIncident } from "../../../actions";
 
 /** Panel del maître / camarero responsable durante el evento. */
 export default async function LeadPanel({ params }: { params: Promise<{ id: string }> }) {
@@ -34,7 +34,7 @@ export default async function LeadPanel({ params }: { params: Promise<{ id: stri
         <h1>Equipo en directo</h1>
         <p className="text-sm text-stone-500">{live.event.name} · {formatDate(live.event.date)} · se actualiza solo</p>
       </div>
-      <LiveTeam live={live} markAction={markArrival} />
+      <LiveTeam live={live} markAction={markArrival} markOutAction={markDeparture} />
       <IncidentForm action={reportIncident.bind(null, id)} team={team} />
       <section className="space-y-2">
         <h2>Incidencias del evento</h2>
