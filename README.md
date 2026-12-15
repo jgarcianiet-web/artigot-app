@@ -142,6 +142,8 @@ Aplicación para que RRHH gestione de forma rápida el personal de **bodas y eve
 | 24 h sin responder | A RRHH |
 | El día anterior, desde las 17:00 | Al equipo confirmado: «Mañana: evento, citación y lugar» |
 | 10 min después de la citación sin haber fichado | Al trabajador, al maître o responsable y a RRHH |
+| 15 min después de su hora de salida (la de su grupo o la del evento) con la entrada fichada y sin la salida | Al trabajador |
+| 45 min después de su hora de salida, si sigue sin ficharla | Al maître o responsable (el de su grupo) |
 | La mañana siguiente (10:00), si faltan valoraciones | Al maître o responsable |
 | 30 días antes de que caduque un documento y el día que caduca | Al trabajador y a RRHH |
 | Datos o documentos sin completar (11:00): cada día si tiene un servicio en los próximos 7 días, si no cada 3 días | Al trabajador, con lo que le falta |

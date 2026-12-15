@@ -1,6 +1,6 @@
 import { claim } from "./reminderLog";
 import { runAutomations } from "./automationJobs";
-import { clockWindow, hhmm, madridTime } from "./clockRules";
+import { clockWindow, hhmm, madridTime, serviceSpan } from "./clockRules";
 import { db } from "./db";
 import { inviteExternal } from "./externalSign";
 import { mailEnabled, sendMail } from "./mail";
@@ -31,6 +31,10 @@ export const REMINDERS = {
   DAY_BEFORE_HOUR: "17:00",
   /** Minutos tras la citación sin fichar para avisar de un posible retraso */
   LATE_AFTER_MIN: 10,
+  /** Minutos tras la hora de salida sin ficharla: aviso al trabajador (aún dentro del horario normal, sin tener que dar motivo) */
+  NO_CHECKOUT_AFTER_MIN: 15,
+  /** Minutos tras la hora de salida sin ficharla: aviso al maître o camarero responsable */
+  NO_CHECKOUT_LEAD_AFTER_MIN: 45,
   /** Hora (Madrid) del día siguiente al evento para recordar las valoraciones pendientes */
   REVIEW_REMINDER_HOUR: "10:00",
   /** Hora (Madrid) del recordatorio de datos incompletos y cada cuántos días se repite */
@@ -156,6 +160,43 @@ export async function runReminders(now = new Date()) {
       tag: `retraso-${a.id}`,
     });
     sent.push(`retraso:${a.worker.name}`);
+  }
+
+  // 3b. Salida sin fichar: con la entrada fichada y sin la salida, pasada su hora de salida (la de su grupo o la del evento)
+  const open = await db.assignment.findMany({
+    where: { status: "CONFIRMADO", checkIn: { not: null }, checkOut: null, event: { date: { in: [today, addDays(today, -1)] } } },
+    include: { event: true, group: { select: { callTime: true, endTime: true } }, worker: { select: { name: true, phone: true } } },
+  });
+  for (const a of open) {
+    const { end } = serviceSpan(a.event, a.role, a.group);
+    // Pasado el límite ya no se puede fichar: lo corrige RRHH en la hoja del evento
+    if (now > clockWindow(a.event, a.role, a.group).lastAt) continue;
+    if (now >= new Date(end.getTime() + REMINDERS.NO_CHECKOUT_AFTER_MIN * 60_000) && (await claim(`salida:${a.id}`))) {
+      await notify({
+        workerIds: [a.workerId],
+        workerUrl: "/app",
+        title: "No has fichado la salida",
+        body: `Tu salida en ${a.event.name} era a las ${hhmm(end)} y no la has fichado. Fíchala ahora desde la app.`,
+        tag: `salida-${a.id}`,
+      });
+      sent.push(`salida:${a.worker.name}`);
+    }
+    if (now >= new Date(end.getTime() + REMINDERS.NO_CHECKOUT_LEAD_AFTER_MIN * 60_000) && (await claim(`salida-resp:${a.id}`))) {
+      const leads = await db.assignment.findMany({
+        // Con grupos: el responsable de su grupo (y quien dirige el evento sin grupo)
+        where: { eventId: a.eventId, status: "CONFIRMADO", role: { in: [...LEAD_ROLES] }, workerId: { not: a.workerId }, ...(a.groupId && { OR: [{ groupId: a.groupId }, { groupId: null }] }) },
+        select: { workerId: true },
+      });
+      if (leads.length) {
+        await notify({
+          workerIds: leads.map((l) => l.workerId),
+          workerUrl: `/app/eventos/${a.eventId}/equipo`,
+          title: "⏰ Salida sin fichar",
+          body: `${a.worker.name} (${ROLE_LABEL[a.role as Role]?.toLowerCase() ?? a.role}) no ha fichado la salida en ${a.event.name}; salida a las ${hhmm(end)}. Recuérdaselo. Tel. ${a.worker.phone ?? "—"}`,
+          tag: `salida-${a.id}`,
+        });
+      }
+    }
   }
 
   // 4. Valoraciones pendientes: la mañana siguiente al evento, al maître / camarero responsable
