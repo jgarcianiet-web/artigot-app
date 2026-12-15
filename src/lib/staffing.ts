@@ -190,30 +190,40 @@ export function notifyInvited(event: EventInfo, invited: { workerId: string; rol
  * Se ejecuta con un bloqueo por evento para que dos rechazos simultáneos no convoquen de más.
  * Los puestos de más responsabilidad se cubren primero, y nadie se convoca dos veces.
  */
+/**
+ * Los mejores candidatos para cubrir los huecos de cada puesto (lo que elige la selección automática).
+ * Solo elige, no convoca: lo usan la convocatoria y reposición automáticas y las recomendaciones de la ficha del evento.
+ */
+export function pickBest(missing: Record<Role, number>, candidates: Record<Role, Candidate[]>, englishShortBy: number, roles: readonly Role[] = ROLES) {
+  const picks: { role: Role; c: Candidate }[] = [];
+  const picked = new Set<string>();
+  const order: Role[] = ["MAITRE", "RESPONSABLE", "CAMARERO", "MOZO"];
+  // Inglés: mientras falten, en cada hueco se elige al mejor que lo tenga (si no hay nadie con inglés, al mejor sin él)
+  let short = englishShortBy;
+  for (const role of order.filter((r) => roles.includes(r))) {
+    for (let n = 0; n < missing[role]; n++) {
+      // No elige a quien ya trabaja ese día en otro evento ni a quien solo puede la otra franja (RRHH sí puede, a mano)
+      const free = candidates[role].filter((c) => !picked.has(c.id) && !c.busyWith && !c.slotConflict);
+      const c = (short > 0 && ENGLISH_ROLES.includes(role) && free.find((x) => x.speaksEnglish)) || free[0];
+      if (!c) break;
+      picked.add(c.id);
+      if (c.speaksEnglish && ENGLISH_ROLES.includes(role)) short--;
+      picks.push({ role, c });
+    }
+  }
+  return picks;
+}
+
 export async function fillGaps(eventId: string, roles: readonly Role[] = ROLES) {
   const invited: { workerId: string; role: Role; name: string }[] = [];
   const event = await db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${eventId}))`;
       const ev = await tx.event.findUniqueOrThrow({ where: { id: eventId }, include: { assignments: true } });
-      const missing = gaps(ev, ev.assignments);
-      const candidates = await candidatesFor(ev);
-      const picked = new Set<string>();
-      const order: Role[] = ["MAITRE", "RESPONSABLE", "CAMARERO", "MOZO"];
-      // Inglés: mientras falten, en cada hueco se elige al mejor que lo tenga (si no hay nadie con inglés, al mejor sin él)
-      let short = await englishShort(ev);
-      for (const role of order.filter((r) => roles.includes(r))) {
-        for (let n = 0; n < missing[role]; n++) {
-          // La selección automática no convoca a quien ya trabaja ese día en otro evento ni a quien solo puede la otra
-          // franja (RRHH sí puede, a mano)
-          const free = candidates[role].filter((c) => !picked.has(c.id) && !c.busyWith && !c.slotConflict);
-          const c = (short > 0 && ENGLISH_ROLES.includes(role) && free.find((x) => x.speaksEnglish)) || free[0];
-          if (!c) break;
-          picked.add(c.id);
-          if (c.speaksEnglish && ENGLISH_ROLES.includes(role)) short--;
-          await tx.assignment.create({ data: { eventId, workerId: c.id, role } });
-          invited.push({ workerId: c.id, role, name: c.name });
-        }
+      const picks = pickBest(gaps(ev, ev.assignments), await candidatesFor(ev), await englishShort(ev), roles);
+      for (const { role, c } of picks) {
+        await tx.assignment.create({ data: { eventId, workerId: c.id, role } });
+        invited.push({ workerId: c.id, role, name: c.name });
       }
       return ev;
     },

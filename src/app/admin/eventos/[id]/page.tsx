@@ -2,7 +2,6 @@ import Link from "next/link";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { notFound } from "next/navigation";
 import {
-  autoFill,
   remindReviews,
   deleteEvent,
   duplicateEvent,
@@ -50,7 +49,7 @@ import {
 import { REVIEW_DAYS, reviewWindowOpen, teamOf } from "@/lib/reviews";
 import { CRITERIA, explainScore, reviewAverage } from "@/lib/scoring";
 import { SLOT_SHORT } from "@/lib/slots";
-import { candidatesFor, coverage, gaps } from "@/lib/staffing";
+import { candidatesFor, coverage, englishShort, gaps, pickBest } from "@/lib/staffing";
 import { englishCoverage, englishMinText } from "@/lib/languages";
 import { EventDocs } from "./EventDocs";
 
@@ -80,7 +79,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-export default async function EventDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function EventDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; sugerir?: string }> }) {
   const adminName = await requireAdmin();
   const event = await db.event.findUnique({
     where: { id: (await params).id },
@@ -90,7 +89,7 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
     },
   });
   if (!event) notFound();
-  const asked = (await searchParams).tab;
+  const { tab: asked, sugerir } = await searchParams;
   // Por defecto: el equipo hasta el día del evento; desde ese día, las horas
   const tab: Tab = TABS.some((t) => t.key === asked) ? (asked as Tab) : event.date <= today() ? "horas" : "equipo";
 
@@ -131,6 +130,11 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
   const missing = gaps(event, event.assignments);
   const totalMissing = ROLES.reduce((s, r) => s + missing[r], 0);
   const fillable = ROLES.reduce((s, r) => s + Math.min(missing[r], candidates[r].length), 0);
+  // «Selección automática»: solo recomienda (marca a los mejores en cada lista); convoca RRHH con «Convocar seleccionados»
+  const suggesting = sugerir === "1";
+  const suggested = new Set(
+    suggesting ? pickBest(missing, candidates, await englishShort(event)).map((p) => `${p.role}:${p.c.id}`) : [],
+  );
   const confirmed = event.assignments.filter((a) => a.status === "CONFIRMADO");
   const withdrawRequests = confirmed.filter((a) => a.withdrawRequestedAt);
   const when = (d: Date) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
@@ -282,12 +286,12 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2>Cobertura</h2>
           {totalMissing > 0 && (
-            <form action={autoFill.bind(null, event.id)} className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <span className="text-sm text-stone-500">
                 Faltan {totalMissing} · {fillable} candidatos disponibles
               </span>
-              <SubmitButton className="btn btn-primary">⚡ Selección automática</SubmitButton>
-            </form>
+              <Link href={`/admin/eventos/${event.id}?tab=equipo&sugerir=1`} scroll={false} className="btn btn-primary">⚡ Selección automática</Link>
+            </div>
           )}
         </div>
         {eng && (
@@ -324,8 +328,16 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
               : `Convocatoria automática el ${formatDate(addDays(event.date, -event.autoConvokeDays))} a partir de las ${(await getAutomation()).convoke.hour}: se convocará solo a los mejor puntuados libres hasta cubrir el personal necesario.`}
           </p>
         )}
+        {suggesting && tab === "equipo" && (
+          <p className="rounded-lg bg-sky-50 p-2 text-sm text-sky-900">
+            ⚡ {suggested.size > 0
+              ? <>Revisa las recomendaciones: quita o añade a quien quieras y pulsa <b>Convocar seleccionados</b> en cada puesto. Hasta entonces no se convoca a nadie.</>
+              : "No hay nadie libre que recomendar para los huecos que faltan."}{" "}
+            <Link href={`/admin/eventos/${event.id}?tab=equipo`} scroll={false} className="underline">Quitar recomendaciones</Link>
+          </p>
+        )}
         <p className="text-xs text-stone-500">
-          «Selección automática» convoca a quienes tienen mejor puntuación entre los libres ese día. La puntuación (0-100) sale de las valoraciones de maîtres y camareros responsables, resta por ausencias, retiradas y retrasos, y reparte el trabajo entre quienes están igualados. Cada convocado recibe un aviso en el móvil para aceptar o rechazar; al aceptar entra en el chat del evento.{" "}
+          «Selección automática» recomienda a quienes tienen mejor puntuación entre los libres ese día y los marca en cada lista; no se convoca a nadie hasta que pulsas «Convocar seleccionados». La puntuación (0-100) sale de las valoraciones de maîtres y camareros responsables, resta por ausencias, retiradas y retrasos, y reparte el trabajo entre quienes están igualados. Cada convocado recibe un aviso en el móvil para aceptar o rechazar; al aceptar entra en el chat del evento.{" "}
           {event.autoReplace
             ? "Reposición automática activada: si alguien rechaza o se retira, se convoca solo al siguiente mejor puntuado del mismo puesto."
             : "Reposición automática desactivada para este evento."}
@@ -437,7 +449,7 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
               </ul>
             </div>
 
-            <form action={inviteWorkers.bind(null, event.id, role)} className="card space-y-2">
+            <form key={suggesting ? "sugerir" : "vacio"} action={inviteWorkers.bind(null, event.id, role)} className="card space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h2>
                   {ROLE_PLURAL[role]} disponibles <span className="text-sm font-normal text-stone-500">({free.length})</span>
@@ -460,7 +472,7 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
                       </tr>
                     </thead>
                     <tbody>
-                      {free.map((c, i) => (
+                      {free.map((c) => (
                         <tr key={c.id} data-search={`${c.name} ${c.zone ?? ""} ${c.phone ?? ""} ${(c.phone ?? "").replace(/\D/g, "")}`}>
                           <td>
                             <input
@@ -468,11 +480,12 @@ export default async function EventDetail({ params, searchParams }: { params: Pr
                               name="workerId"
                               value={c.id}
                               className="size-4"
-                              defaultChecked={!c.busyWith && !c.slotConflict && i < missing[role]}
+                              defaultChecked={suggested.has(`${role}:${c.id}`)}
                             />
                           </td>
                           <td>
                             {c.name}
+                            {suggested.has(`${role}:${c.id}`) && <span className="ml-1.5 rounded bg-sky-100 px-1.5 text-[11px] text-sky-800">⚡ recomendado</span>}
                             {fresh.has(c.id) && <NewBadge title={newcomerText(fresh.get(c.id)!)} />}
                             <MinorBadge id={c.id} />
                             {c.available && <span className="ml-1.5 rounded bg-emerald-100 px-1.5 text-[11px] text-emerald-800" title="Ha dicho en un sondeo que puede trabajar este día">✓ disponible</span>}
