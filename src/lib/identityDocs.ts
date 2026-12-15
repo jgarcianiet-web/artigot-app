@@ -23,7 +23,8 @@ const hasFile = (form: FormData, key: string) => {
 };
 
 /** Error si falta algún documento obligatorio, o null. */
-export async function checkIdentityDocs(workerId: string | null, before: Values | null, after: Values, form: FormData) {
+/** requireDocs = false: solo se revisan los archivos adjuntados (tipo y tamaño); no se exige adjuntar el documento de cada dato. */
+export async function checkIdentityDocs(workerId: string | null, before: Values | null, after: Values, form: FormData, requireDocs = true) {
   const docs = workerId
     ? await db.workerDocument.findMany({ where: { workerId, type: { in: IDENTITY_DOCS.map((d) => d.type) } }, select: { type: true, verified: true } })
     : [];
@@ -36,6 +37,7 @@ export async function checkIdentityDocs(workerId: string | null, before: Values 
       if (f.size > MAX_FILE_BYTES) return "Algún documento es demasiado grande (máximo 5 MB).";
     }
   }
+  if (!requireDocs) return null;
   for (const d of IDENTITY_DOCS) {
     const value = after[d.field];
     if (!value) continue;

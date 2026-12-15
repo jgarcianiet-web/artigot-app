@@ -212,12 +212,8 @@ export async function saveWorker(_prev: string | null, form: FormData) {
     parsed.data.annualStart = null;
     parsed.data.annualEnd = null;
   }
-  // Extra 300 con alta anual: como un fijo, se guarda aunque falten teléfono, email, datos o documentos
-  // (no queda con «datos completos»: lo que falte se le sigue pidiendo en la app)
-  const optional = fixed || annual;
-  // Extras: teléfono y email obligatorios (con el teléfono entra en la app y por email le llegan los avisos de respaldo y las nóminas)
-  if (!optional && !key) return "El teléfono es obligatorio";
-  if (!optional && !parsed.data.email) return "El email es obligatorio";
+  // RRHH guarda siempre lo que tenga: teléfono, email, datos y documentos no son obligatorios para nadie desde aquí.
+  // Un 300 no queda con «datos completos»: lo que falte (documentos incluidos) se le sigue pidiendo en la app.
   if (parsed.data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.data.email)) return "El email no es válido";
   if (parsed.data.dni) parsed.data.dni = parsed.data.dni.toUpperCase().replace(/[\s-]/g, "");
   if (parsed.data.iban) parsed.data.iban = parsed.data.iban.toUpperCase().replace(/\s/g, "");
@@ -240,7 +236,8 @@ export async function saveWorker(_prev: string | null, form: FormData) {
   };
   const before = id ? await db.worker.findUnique({ where: { id } }) : null;
   // A un fijo no se le exige el documento de cada dato y queda con «datos completos» (no se le piden en la app)
-  const docError = optional ? null : await checkIdentityDocs(id, before, parsed.data, form);
+  // Solo se revisa que los archivos adjuntados sean fotos o PDF y no pasen de tamaño
+  const docError = await checkIdentityDocs(id, before, parsed.data, form, false);
   if (docError) return docError;
   if (fixed && !before?.dataCompleteAt) Object.assign(data, { dataCompleteAt: new Date() });
   const worker = id
