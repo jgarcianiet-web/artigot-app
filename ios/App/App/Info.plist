@@ -10,6 +10,10 @@
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Artigot usa tu ubicación solo en el momento de fichar, para comprobar que estás en el lugar del evento.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Artigot usa la cámara para hacer tu foto de perfil y fotografiar tus documentos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Artigot usa tus fotos solo para que elijas tu foto de perfil o tus documentos.</string>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>

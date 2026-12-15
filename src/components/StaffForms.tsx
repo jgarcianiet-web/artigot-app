@@ -65,21 +65,32 @@ export function MyDataForm({ action, data, docs, complete = false }: { action: A
   );
 }
 
-/** Foto de perfil: se reduce en el móvil y la revisa RRHH. */
+/** Foto de perfil: hecha en el momento con la cámara delantera o elegida de la galería; se reduce en el móvil y la revisa RRHH. */
 export function PhotoForm({ action, photoId, status, note }: { action: Action; photoId: string | null; status: string | null; note: string | null }) {
   const [r, run, pending] = useActionState(action, null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
   const label = !photoId ? (status === "RECHAZADA" ? "Rechazada" : "Falta") : status === "ACEPTADA" ? "Aceptada" : "Pendiente de revisar";
   const cls = !photoId ? "bg-red-100 text-red-700" : status === "ACEPTADA" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900";
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null;
+    if (!f) return;
+    setPhoto(f);
+    setPreview(URL.createObjectURL(f));
+    // Se puede volver a elegir la misma foto
+    e.target.value = "";
+  };
   return (
     <form
       id="foto"
       className="card flex flex-wrap items-center gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        const form = new FormData(e.currentTarget);
-        const file = form.get("photo");
-        if (file instanceof File && file.size) form.set("photo", await shrinkImage(file, 900, 0.85));
+        if (!photo) return;
+        const form = new FormData();
+        form.set("photo", await shrinkImage(photo, 900, 0.85));
         startTransition(() => run(form));
       }}
     >
@@ -92,20 +103,15 @@ export function PhotoForm({ action, photoId, status, note }: { action: Action; p
         </div>
         {status === "RECHAZADA" && note && <p className="text-sm text-red-700">Motivo: {note}. Sube otra.</p>}
         <p className="text-xs text-stone-500">Obligatoria. De frente, con la cara bien visible, sin gafas de sol ni filtros. RRHH la revisa.</p>
-        <input
-          type="file"
-          name="photo"
-          accept="image/*"
-          capture="user"
-          required
-          className="block w-full text-sm"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            setPreview(f ? URL.createObjectURL(f) : null);
-          }}
-        />
+        {/* Cámara delantera para hacerse la foto en el momento, o una foto que ya tenga en el móvil */}
+        <input ref={camera} type="file" accept="image/*" capture="user" className="hidden" onChange={pick} />
+        <input ref={gallery} type="file" accept="image/*" className="hidden" onChange={pick} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-sm" onClick={() => camera.current?.click()}>📷 Hacer foto</button>
+          <button type="button" className="btn btn-sm" onClick={() => gallery.current?.click()}>🖼 Elegir de la galería</button>
+        </div>
         <Message r={r} />
-        <button className="btn btn-primary btn-sm" disabled={pending}>{pending ? "Subiendo…" : photoId ? "Cambiar foto" : "Subir foto"}</button>
+        {photo && <button className="btn btn-primary btn-sm" disabled={pending}>{pending ? "Subiendo…" : photoId ? "Cambiar foto" : "Subir foto"}</button>}
       </div>
     </form>
   );
