@@ -31,12 +31,17 @@ export async function incompleteWorkers(workerIds?: string[]): Promise<Incomplet
   });
   const out: Incomplete[] = [];
   for (const w of workers) {
-    // RRHH ya tiene todos sus datos: no se le pide nada
-    if (w.dataCompleteAt) continue;
+    // La foto pendiente de revisar no cuenta como falta: ya la ha subido
+    const noPhoto = !w.photoFileId || w.photoStatus === "RECHAZADA";
+    const row = { id: w.id, name: w.name, phone: w.phone, email: w.email, dni: w.dni, devices: w._count.devices, upcoming: w.assignments.length > 0 };
+    // «Datos completos»: RRHH ya tiene sus datos y no se le piden, pero la foto de perfil sí (no la cubre)
+    if (w.dataCompleteAt) {
+      if (noPhoto) out.push({ ...row, missing: [PHOTO_MISSING] });
+      continue;
+    }
     const missing: string[] = [];
     if (!w.contracts.length) missing.push("firma de protección de datos");
-    // La foto pendiente de revisar no cuenta como falta: ya la ha subido
-    if (!w.photoFileId || w.photoStatus === "RECHAZADA") missing.push("foto de perfil");
+    if (noPhoto) missing.push(PHOTO_MISSING);
     if (!w.phone) missing.push("teléfono");
     const docs = new Set(w.documents.map((d) => d.type));
     for (const d of IDENTITY_DOCS) {
@@ -45,11 +50,14 @@ export async function incompleteWorkers(workerIds?: string[]): Promise<Incomplet
     }
     if (!w.email) missing.push("email");
     if (!w.englishLevel) missing.push(ENGLISH_MISSING);
-    if (missing.length) out.push({ id: w.id, name: w.name, phone: w.phone, email: w.email, dni: w.dni, devices: w._count.devices, missing, upcoming: w.assignments.length > 0 });
+    if (missing.length) out.push({ ...row, missing });
   }
   return out;
 }
 
+export const PHOTO_MISSING = "foto de perfil";
+/** Solo le falta la foto (no impide el alta ni pagarle). */
+export const onlyPhoto = (m: string[]) => m.length === 1 && m[0] === PHOTO_MISSING;
 /** Lo que falta sin contar el inglés (que no impide el alta ni pagarle). */
 export const ENGLISH_MISSING = "nivel de inglés";
 export const mainMissing = (m: string[]) => m.filter((x) => x !== ENGLISH_MISSING);

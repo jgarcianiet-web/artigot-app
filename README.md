@@ -71,6 +71,7 @@ Aplicación para que RRHH gestione de forma rápida el personal de **bodas y eve
 - **Lo que siga faltando se le pide al trabajador**: en la app (bienvenida y recordatorios) y, si aún no ha instalado la app, por email.
 - **Foto de perfil obligatoria**.
   - El trabajador la hace o la sube desde su perfil; es el primer paso de la bienvenida.
+  - «Datos completos» no cubre la foto: a quien no la tenga se le sigue pidiendo. Desde su ficha, RRHH puede **pedírsela** («📷 Pedir foto de perfil»): le llega un aviso (o un email si no tiene la app) que le lleva a hacérsela o elegirla.
   - RRHH la **acepta o la rechaza con un motivo** en Documentos (con contador) o en la ficha, y se le avisa para que suba otra.
   - RRHH también puede subirla directamente.
 - **Trabaja con nosotros → Crear usuario**: un botón crea la ficha con su código de acceso y se lo **envía por email**. Desde la ficha se puede reenviar.
