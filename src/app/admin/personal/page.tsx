@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "./AutoFilterForm";
 import { Empty, NewBadge, RoleBadge, ScoreBadge } from "@/components/ui";
 import { newcomers, newcomerText } from "@/lib/newcomers";
 import { db } from "@/lib/db";
@@ -80,8 +81,8 @@ export default async function StaffList({
         ))}
       </div>
 
-      <form className="flex flex-wrap items-end gap-2">
-        <input name="q" defaultValue={q} placeholder="Buscar nombre, DNI, código A3, teléfono o zona…" className="input max-w-xs" />
+      <AutoFilterForm className="flex flex-wrap items-end gap-2">
+        <input name="q" type="search" defaultValue={q} placeholder="Buscar nombre, DNI, código A3, teléfono o zona…" className="input max-w-xs" autoComplete="off" />
         <select name="role" defaultValue={role} className="input w-auto">
           <option value="">Todos los puestos</option>
           {ROLES.map((r) => (
@@ -123,8 +124,7 @@ export default async function StaffList({
         <label className="flex items-center gap-1.5 text-sm" title="Dados de alta desde Candidatos que aún no han hecho sus primeras bodas y eventos">
           <input type="checkbox" name="nuevos" value="1" defaultChecked={!!nuevos} /> Solo nuevos ({fresh.size})
         </label>
-        <button className="btn">Filtrar</button>
-      </form>
+      </AutoFilterForm>
 
       {workers.length === 0 ? (
         <Empty>No hay trabajadores con esos filtros.</Empty>
