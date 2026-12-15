@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { formatDate, ROLE_LABEL, today, type Role } from "@/lib/domain";
 import { DOC_LABEL, docState } from "@/lib/staff";
 import { privacySignature } from "@/lib/privacy";
-import { identityDocStatus } from "@/lib/identityDocs";
+import { IDENTITY_DOCS, identityDocStatus } from "@/lib/identityDocs";
 import { deleteMyDocument, logout, uploadRequestedDocument, saveMyData, startPrivacySignature, testMyPush, uploadMyDocument, uploadMyPhoto } from "../actions";
 import { MyPush } from "@/components/PushTest";
 import { pushConfig } from "@/lib/push";
@@ -32,6 +32,11 @@ export default async function MyProfile() {
     },
   });
   const privacy = await privacySignature(me.id);
+  const idDocs = await identityDocStatus(me.id);
+  // Mientras completa su perfil solo ve lo necesario (foto, protección de datos y «Mis datos» con sus documentos al lado).
+  // «Mis documentos» (ver lo subido y subir otros) aparece cuando ya tiene DNI, Seguridad Social e IBAN con su documento,
+  // o RRHH le ha marcado «datos completos»: así no vuelve a subir lo mismo dos veces.
+  const profileDone = !!worker.dataCompleteAt || (!!privacy && IDENTITY_DOCS.every((d) => !!worker[d.field] && !!idDocs[d.type]));
   return (
     <div className="space-y-5">
       <header>
@@ -69,7 +74,7 @@ export default async function MyProfile() {
       <PhotoForm action={uploadMyPhoto} photoId={worker.photoFileId} status={worker.photoStatus} note={worker.photoNote} />
 
       {privacy ? (
-        <MyDataForm action={saveMyData} data={worker} docs={await identityDocStatus(me.id)} complete={!!worker.dataCompleteAt} />
+        <MyDataForm action={saveMyData} data={worker} docs={idDocs} complete={!!worker.dataCompleteAt} />
       ) : (
         <section className="card space-y-2 border-stone-300 bg-stone-100">
           <h2>🔒 Completa tus datos</h2>
@@ -101,6 +106,7 @@ export default async function MyProfile() {
         </section>
       )}
 
+      {profileDone && (
       <section className="space-y-2">
         <h2>Mis documentos</h2>
         {worker.documents.length === 0 && <p className="text-sm text-stone-500">Aún no has subido ningún documento.</p>}
@@ -139,6 +145,7 @@ export default async function MyProfile() {
           <p className="text-sm text-stone-500">🔒 Para subir documentos, firma primero la protección de datos (arriba).</p>
         )}
       </section>
+      )}
 
       {worker.loans.length > 0 && (
         <section className="space-y-2">
